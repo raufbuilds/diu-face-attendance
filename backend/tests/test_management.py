@@ -38,6 +38,8 @@ class FakeCollection:
                         return False
                     if operator == "$ne" and actual == value:
                         return False
+                    if operator == "$type" and value == "string" and not isinstance(actual, str):
+                        return False
                     if operator == "$regex":
                         import re
                         flags = re.IGNORECASE if expected.get("$options") == "i" else 0
@@ -213,7 +215,7 @@ class ManagementTests(unittest.TestCase):
 
         duplicate_subject = self.client.post(
             "/api/management/subjects",
-            json={"subjectName": subject["subjectName"], "active": True},
+            json={"subjectName": subject["subjectName"].swapcase(), "active": True},
         )
         self.assertEqual(duplicate_subject.status_code, 409)
 
@@ -225,6 +227,9 @@ class ManagementTests(unittest.TestCase):
         )
         self.assertEqual(update.status_code, 200)
         self.assertEqual(update.get_json()["student"]["studentName"], "Abdur Rauf Updated")
+        student_detail = self.client.get("/api/management/students/0242310005131011")
+        self.assertEqual(student_detail.status_code, 200)
+        self.assertEqual(student_detail.get_json()["student"]["studentId"], "0242310005131011")
 
         rejected_id_change = self.client.put(
             "/api/management/students/0242310005131011",
@@ -232,7 +237,23 @@ class ManagementTests(unittest.TestCase):
         )
         self.assertEqual(rejected_id_change.status_code, 400)
 
+        self.client.post(
+            "/api/management/students",
+            json={
+                "studentId": "0242310005131099",
+                "studentName": "Test Student",
+                "section": "B",
+                "academicSession": "L1-T1",
+            },
+        )
         subject = self.database.subjects.documents[0]
+        updated_subject = self.client.put(
+            f"/api/management/subjects/{subject['_id']}",
+            json={"subjectName": "Updated subject name", "active": False},
+        )
+        self.assertEqual(updated_subject.status_code, 200)
+        self.assertFalse(updated_subject.get_json()["subject"]["active"])
+
         enrollment = self.client.post(
             "/api/management/enrollments",
             json={"studentId": "0242310005131099", "subjectId": str(subject["_id"])},
