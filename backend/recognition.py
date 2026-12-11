@@ -1,15 +1,13 @@
 import cv2
 from mtcnn import MTCNN
 from deepface import DeepFace
-from pymongo import MongoClient
 from scipy.spatial.distance import cosine
 import numpy as np
 import time
+from database import get_database
 
 # ----------------- MongoDB Setup -----------------
-MONGODB_URI = "mongodb+srv://Kamlesh-21:Guru2004@attendencesystem.nlapsic.mongodb.net/Attendencesystem?retryWrites=true&w=majority&appName=Attendencesystem"
-client = MongoClient(MONGODB_URI)
-db = client['facerecognition_db']
+db = get_database("facerecognition_db")
 collection = db['users']
 
 # ----------------- Face Detector -----------------

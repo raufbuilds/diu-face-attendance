@@ -14,6 +14,8 @@ import {
   UserPlus
 } from "lucide-react";
 
+const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:5000";
+
 export default function SignInPage() {
   const router = useRouter();
   const [formData, setFormData] = useState({ 
@@ -35,8 +37,9 @@ export default function SignInPage() {
     setStatus("Signing in...");
 
     try {
-      const res = await fetch("http://127.0.0.1:5000/api/signin", {
+      const res = await fetch(`${API_BASE}/api/signin`, {
         method: "POST",
+        credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           email: formData.email,

@@ -7,6 +7,8 @@ import {
   Edit3, 
   Camera, 
   BarChart3, 
+  BookOpen,
+  GraduationCap,
   LogOut,
   Menu,
   X
@@ -50,8 +52,9 @@ export default function TeacherDashboard() {
 
   const handleLogout = async () => {
     try {
-      await fetch("http://127.0.0.1:5000/api/logout", {
+      await fetch("http://localhost:5000/api/logout", {
         method: "POST",
+        credentials: "include",
         headers: { "Content-Type": "application/json" },
       });
     } catch {
@@ -80,6 +83,24 @@ export default function TeacherDashboard() {
       color: "from-emerald-500 to-emerald-600",
       bgColor: "bg-emerald-50 hover:bg-emerald-100",
       borderColor: "border-emerald-200 hover:border-emerald-300"
+    },
+    {
+      title: "Student Management",
+      description: "Search, add, and update DIU student profiles",
+      icon: <GraduationCap className="w-7 h-7" />,
+      path: "/teacher/students",
+      color: "from-teal-500 to-teal-600",
+      bgColor: "bg-teal-50 hover:bg-teal-100",
+      borderColor: "border-teal-200 hover:border-teal-300"
+    },
+    {
+      title: "Subject Management",
+      description: "Manage subjects and student enrollments",
+      icon: <BookOpen className="w-7 h-7" />,
+      path: "/teacher/subjects",
+      color: "from-indigo-500 to-indigo-600",
+      bgColor: "bg-indigo-50 hover:bg-indigo-100",
+      borderColor: "border-indigo-200 hover:border-indigo-300"
     },
     {
       title: "Start Teaching Session",

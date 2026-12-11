@@ -5,13 +5,14 @@ import logging
 import threading
 from flask import Flask
 from flask_cors import CORS
-from pymongo import MongoClient
 from dotenv import load_dotenv
 from flask_bcrypt import Bcrypt
 import numpy as np
+from database import get_database, initialize_database
 
 # Blueprint imports
 from auth.routes import auth_bp
+from management.routes import management_bp
 
 # Optional student/teacher blueprints
 try:
@@ -46,15 +47,14 @@ logger = logging.getLogger(__name__)
 load_dotenv()
 
 # MongoDB setup
-MONGODB_URI = os.getenv("MONGODB_URI", "mongodb://localhost:27017/")
 DB_NAME = os.getenv("DATABASE_NAME", "facerecognition")
 COLLECTION_NAME = os.getenv("COLLECTION_NAME", "students")
 THRESHOLD = float(os.getenv("THRESHOLD", "0.6"))
 
-client = MongoClient(MONGODB_URI)
-db = client[DB_NAME]
+db = get_database(DB_NAME)
+initialize_database(db)
 students_collection = db[COLLECTION_NAME]
-attendance_db = client["facerecognition_db"]
+attendance_db = get_database("facerecognition_db")
 attendance_collection = attendance_db["attendance_records"]
 
 # OPTIMIZED MODEL MANAGER CLASS
@@ -169,7 +169,19 @@ model_manager = ModelManager()
 
 # Flask app
 app = Flask(__name__)
-CORS(app)
+app.config["SECRET_KEY"] = os.getenv("FLASK_SECRET_KEY")
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_SECURE"] = os.getenv("SESSION_COOKIE_SECURE", "false").lower() == "true"
+frontend_origins = [
+    origin.strip()
+    for origin in os.getenv(
+        "FRONTEND_ORIGINS",
+        "http://localhost:3000,http://127.0.0.1:3000",
+    ).split(",")
+    if origin.strip()
+]
+CORS(app, origins=frontend_origins, supports_credentials=True)
 
 # Configure Flask app with database and model instances
 app.config["DB"] = db
@@ -199,6 +211,7 @@ def health_check():
 
 # Register blueprints
 app.register_blueprint(auth_bp)
+app.register_blueprint(management_bp)
 
 if student_registration_bp:
     app.register_blueprint(student_registration_bp)

@@ -1,4 +1,5 @@
-from flask import Blueprint, request, jsonify, current_app
+import os
+from flask import Blueprint, request, jsonify, current_app, session
 from flask_bcrypt import Bcrypt
 import time
 
@@ -7,11 +8,19 @@ bcrypt = Bcrypt()
 
 @auth_bp.route('/api/signup', methods=['POST'])
 def api_signup():
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
     username = data.get('username')
     email = data.get('email')
     password = data.get('password')
     user_type = data.get('userType', 'student')  # Default to student
+
+    if user_type not in {'student', 'teacher'}:
+        return jsonify({"success": False, "error": "Invalid account type"}), 400
+    if user_type == 'teacher' and os.getenv('ALLOW_TEACHER_SIGNUP', 'false').lower() != 'true':
+        return jsonify({
+            "success": False,
+            "error": "Teacher account creation is disabled. Contact an administrator.",
+        }), 403
 
     if not all([username, email, password]):
         return jsonify({"success": False, "error": "All fields required"}), 400
@@ -66,13 +75,15 @@ def api_signup():
 
 @auth_bp.route('/api/signin', methods=['POST'])
 def api_signin():
-    data = request.get_json()
+    data = request.get_json(silent=True) or {}
     email = data.get('email')
     password = data.get('password')
     user_type = data.get('userType', 'student')  # Default to student
 
     if not all([email, password]):
         return jsonify({"success": False, "error": "Email and password required"}), 400
+    if not current_app.config.get("SECRET_KEY"):
+        return jsonify({"success": False, "error": "Server authentication is not configured"}), 503
 
     db = current_app.config.get("DB")
     
@@ -106,6 +117,11 @@ def api_signin():
             "success": False, 
             "error": "Account is deactivated. Contact administrator."
         }), 401
+
+    session.clear()
+    session["user_id"] = str(user['_id'])
+    session["user_email"] = user['email']
+    session["user_type"] = user_role
 
     # Prepare response based on user type
     user_info = {
@@ -149,7 +165,7 @@ def api_signin():
 
 @auth_bp.route('/api/logout', methods=['POST'])
 def api_logout():
-    # You can add logout logic here if needed (e.g., invalidate tokens)
+    session.clear()
     return jsonify({"success": True, "message": "Logged out successfully"})
 
 # Additional route to check user type and permissions
