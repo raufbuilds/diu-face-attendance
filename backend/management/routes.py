@@ -36,6 +36,7 @@ def _student_response(student: dict[str, Any]) -> dict[str, Any]:
 
 
 def _subject_response(subject: dict[str, Any]) -> dict[str, Any]:
+    subject.pop("subjectNameKey", None)
     subject["_id"] = str(subject["_id"])
     return subject
 
@@ -77,7 +78,12 @@ def _subject_fields(data: Any, existing: dict[str, Any] | None = None) -> tuple[
     active = data.get("active", existing.get("active", True) if existing else True)
     if not isinstance(active, bool):
         return None, "active must be a boolean"
-    return {"subjectName": name.strip(), "active": active}, None
+    cleaned_name = name.strip()
+    return {
+        "subjectName": cleaned_name,
+        "subjectNameKey": cleaned_name.casefold(),
+        "active": active,
+    }, None
 
 
 def _object_id(value: str) -> ObjectId | None:
@@ -174,7 +180,7 @@ def update_subject(subject_id: str) -> Any:
     if error:
         return jsonify({"success": False, "error": error}), 400
     duplicate = subjects.find_one(
-        {"subjectName": fields["subjectName"], "_id": {"$ne": database_id}}
+        {"subjectNameKey": fields["subjectNameKey"], "_id": {"$ne": database_id}}
     )
     if duplicate:
         return jsonify({"success": False, "error": "Subject name already exists"}), 409
@@ -193,7 +199,7 @@ def create_subject() -> Any:
     fields, error = _subject_fields(request.get_json(silent=True))
     if error:
         return jsonify({"success": False, "error": error}), 400
-    if subjects.find_one({"subjectName": fields["subjectName"]}):
+    if subjects.find_one({"subjectNameKey": fields["subjectNameKey"]}):
         return jsonify({"success": False, "error": "Subject name already exists"}), 409
     try:
         result = subjects.insert_one(fields)
