@@ -29,11 +29,33 @@ def initialize_database(database: Any) -> None:
     subjects = database.subjects
     enrollments = database.enrollments
 
-    students.create_index([("studentId", ASCENDING)], unique=True, name="student_id_unique")
-    subjects.create_index([("subjectName", ASCENDING)], unique=True, name="subject_name_unique")
+    students.create_index(
+        [("studentId", ASCENDING)],
+        unique=True,
+        partialFilterExpression={"studentId": {"$type": "string"}},
+        name="student_id_unique",
+    )
+
+    for subject in subjects.find({"subjectName": {"$type": "string"}}):
+        subject_name_key = subject["subjectName"].strip().casefold()
+        if subject_name_key:
+            subjects.update_one(
+                {"_id": subject["_id"]},
+                {"$set": {"subjectNameKey": subject_name_key}},
+            )
+    subjects.create_index(
+        [("subjectNameKey", ASCENDING)],
+        unique=True,
+        partialFilterExpression={"subjectNameKey": {"$type": "string"}},
+        name="subject_name_unique",
+    )
     enrollments.create_index(
         [("studentId", ASCENDING), ("subjectId", ASCENDING)],
         unique=True,
+        partialFilterExpression={
+            "studentId": {"$type": "string"},
+            "subjectId": {"$type": "objectId"},
+        },
         name="student_subject_unique",
     )
     enrollments.create_index([("subjectId", ASCENDING)], name="subject_enrollments")
@@ -69,9 +91,16 @@ def initialize_database(database: Any) -> None:
         "Engineering Economics",
     )
     for subject_name in subject_seeds:
+        subject_name_key = subject_name.casefold()
         subjects.update_one(
-            {"subjectName": subject_name},
-            {"$setOnInsert": {"subjectName": subject_name, "active": True}},
+            {"subjectNameKey": subject_name_key},
+            {
+                "$setOnInsert": {
+                    "subjectName": subject_name,
+                    "subjectNameKey": subject_name_key,
+                    "active": True,
+                }
+            },
             upsert=True,
         )
 
@@ -79,7 +108,7 @@ def initialize_database(database: Any) -> None:
     subject_ids = [
         subject["_id"]
         for subject in subjects.find(
-            {"subjectName": {"$in": list(subject_seeds)}},
+            {"subjectNameKey": {"$in": [name.casefold() for name in subject_seeds]}},
             {"_id": 1},
         )
     ]
