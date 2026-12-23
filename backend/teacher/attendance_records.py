@@ -3,7 +3,7 @@
 import io
 import base64
 import numpy as np
-from flask import Blueprint, request, jsonify, current_app
+from flask import Blueprint, request, jsonify, current_app, session
 from bson.objectid import ObjectId
 from datetime import datetime
 from PIL import Image
@@ -11,6 +11,8 @@ from scipy.spatial.distance import cosine
 from deepface import DeepFace
 import logging
 import time
+from functools import wraps
+from management.routes import teacher_required
 
 logger = logging.getLogger(__name__)
 
@@ -20,6 +22,18 @@ attendance_session_bp = Blueprint(
     __name__,
     url_prefix="/api/attendance"
 )
+
+
+def legacy_attendance_disabled(function):
+    @wraps(function)
+    def wrapped(*args, **kwargs):
+        return jsonify({
+            "success": False,
+            "error": "Legacy attendance is disabled. Use the subject-based attendance workflow.",
+        }), 410
+
+    return wrapped
+
 
 # ----------------- OPTIMIZED Helper Functions ----------------- #
 
@@ -177,6 +191,8 @@ def find_best_match_optimized_attendance(query_embedding, students_col, session_
 # ----------------- OPTIMIZED Routes ----------------- #
 
 @attendance_session_bp.route("/create_session", methods=["POST"])
+@teacher_required
+@legacy_attendance_disabled
 def create_session():
     """Create a new attendance session"""
     data = request.json
@@ -190,6 +206,7 @@ def create_session():
         "department": data.get("department"),
         "year": data.get("year"),
         "division": data.get("division"),
+        "teacherId": session["user_id"],
         "created_at": datetime.now(),
         "finalized": False,
         "ended_at": None,
@@ -225,12 +242,15 @@ def create_session():
     return jsonify({"session_id": str(session_id), "students_count": len(session_doc["students"])})
 
 @attendance_session_bp.route("/end_session", methods=["POST"])
+@teacher_required
 def end_session():
     """Finalize an attendance session with enhanced logging"""
-    data = request.get_json()
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "A JSON object is required"}), 400
     session_id = data.get("session_id")
-    if not session_id:
-        return jsonify({"error": "Missing session_id"}), 400
+    if not isinstance(session_id, str) or not ObjectId.is_valid(session_id):
+        return jsonify({"error": "Valid session_id is required"}), 400
 
     try:
         collection = get_attendance_collection()
@@ -240,6 +260,8 @@ def end_session():
         session_doc = collection.find_one({"_id": ObjectId(session_id)})
         if not session_doc:
             return jsonify({"error": "Session not found"}), 404
+        if session_doc.get("teacherId") != session["user_id"]:
+            return jsonify({"error": "Only the session teacher may modify it"}), 403
 
         # Build set of present student ids
         present_students = set(
@@ -305,6 +327,8 @@ def end_session():
         return jsonify({"success": False, "error": str(e)}), 500
 
 @attendance_session_bp.route("/real-mark", methods=["POST"])
+@teacher_required
+@legacy_attendance_disabled
 def mark_attendance_with_duplicate_prevention():
     """Attendance marking with enhanced duplicate prevention"""
     start_time = time.time()
@@ -336,6 +360,8 @@ def mark_attendance_with_duplicate_prevention():
         session_doc = collection.find_one({"_id": ObjectId(session_id)})
         if not session_doc:
             return jsonify({"error": "Session not found"}), 404
+        if session_doc.get("teacherId") != session["user_id"]:
+            return jsonify({"error": "Only the session teacher may modify it"}), 403
         if session_doc.get("finalized"):
             return jsonify({"error": "Session already finalized"}), 400
 
