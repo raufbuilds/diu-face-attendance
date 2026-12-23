@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
+import { DIU_DEPARTMENTS } from "../../constants/departments";
 import { 
   ArrowLeft, 
   User, 
@@ -19,6 +20,8 @@ import {
   GraduationCap,
   IdCard
 } from "lucide-react";
+
+const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:5000";
 
 interface Student {
   _id: string;
@@ -67,10 +70,6 @@ export default function UpdateStudentDetails() {
     [userType]
   );
 
-  const departments = [
-    "Computer Science", "Information Technology", "Electronics", 
-    "Mechanical", "Civil", "Electrical", "Chemical", "Biotechnology"
-  ];
   const years = ["1st Year", "2nd Year", "3rd Year", "4th Year"];
   const divisions = ["A", "B", "C", "D"];
   const semesters = ["1", "2", "3", "4", "5", "6", "7", "8"];
@@ -101,8 +100,8 @@ export default function UpdateStudentDetails() {
 
   const fetchStudents = async (email: string, type: "student" | "teacher") => {
     try {
-      let url = "http://127.0.0.1:5000/api/students";
-      let headers: Record<string, string> = {
+      let url = `${API_BASE}/api/students`;
+      const headers: Record<string, string> = {
         "Content-Type": "application/json",
         "X-User-Type": type
       };
@@ -112,11 +111,11 @@ export default function UpdateStudentDetails() {
         headers["X-User-Email"] = email;
       } else {
         // For teachers: get all students (admin access)
-        url = "http://127.0.0.1:5000/api/admin/students";
+        url = `${API_BASE}/api/admin/students`;
         headers["X-User-Email"] = email;
       }
 
-      const res = await fetch(url, { headers });
+      const res = await fetch(url, { headers, credentials: "include" });
       const data = await res.json();
       
       if (data.success) {
@@ -204,7 +203,7 @@ export default function UpdateStudentDetails() {
     setStatus("Updating student details...");
 
     try {
-      let headers: Record<string, string> = {
+      const headers: Record<string, string> = {
         "Content-Type": "application/json",
         "X-User-Type": userType
       };
@@ -217,8 +216,9 @@ export default function UpdateStudentDetails() {
         headers["X-User-Email"] = userEmail;
       }
 
-      const res = await fetch(`http://127.0.0.1:5000/api/students/${selectedStudent._id}`, {
+      const res = await fetch(`${API_BASE}/api/students/${selectedStudent._id}`, {
         method: "PUT",
+        credentials: "include",
         headers,
         body: JSON.stringify({
           studentName: selectedStudent.studentName,
@@ -262,8 +262,9 @@ export default function UpdateStudentDetails() {
     }
 
     try {
-      const res = await fetch(`http://127.0.0.1:5000/api/students/${studentId}`, {
+      const res = await fetch(`${API_BASE}/api/students/${studentId}`, {
         method: "DELETE",
+        credentials: "include",
         headers: { 
           "Content-Type": "application/json",
           "X-User-Email": userEmail,
@@ -373,7 +374,7 @@ export default function UpdateStudentDetails() {
                     className="w-full bg-white/60 border border-gray-200 rounded-lg px-3 py-2 text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-300"
                   >
                     <option value="">All Departments</option>
-                    {departments.map(dept => (
+                    {DIU_DEPARTMENTS.map(dept => (
                       <option key={dept} value={dept}>{dept}</option>
                     ))}
                   </select>
@@ -611,7 +612,7 @@ export default function UpdateStudentDetails() {
                           className="w-full bg-white/70 border border-gray-200 rounded-lg px-3 py-2 text-gray-800 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-300"
                           required
                         >
-                          {departments.map(dept => (
+                          {DIU_DEPARTMENTS.map(dept => (
                             <option key={dept} value={dept}>{dept}</option>
                           ))}
                         </select>
