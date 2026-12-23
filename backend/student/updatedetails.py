@@ -1,8 +1,16 @@
-from flask import Blueprint, request, jsonify, current_app
+from flask import Blueprint, request, jsonify, current_app, session
 from bson import ObjectId
 import time
+from department_options import DIU_DEPARTMENTS
 
 student_update_bp = Blueprint("student_update", __name__)
+
+
+@student_update_bp.before_request
+def require_signed_in_user():
+    if not session.get("user_id"):
+        return jsonify({"success": False, "error": "Authentication required"}), 401
+
 
 # ============================================================================
 # STUDENT ROUTES (Students can only update their own records)
@@ -16,8 +24,8 @@ def get_students():
     
     try:
         # Get logged-in user's email from request headers or query params
-        user_email = request.headers.get('X-User-Email') or request.args.get('user_email')
-        user_type = request.headers.get('X-User-Type', 'student')
+        user_email = session.get("user_email")
+        user_type = session.get("user_type", "student")
         
         if not user_email:
             return jsonify({"success": False, "error": "User email required for authorization"}), 401
@@ -42,7 +50,7 @@ def get_students():
                 ]
             
             # Exclude embedding field from response for performance
-            students = list(students_col.find(query, {"embedding": 0}).sort('studentName', 1))
+            students = list(students_col.find(query, {"embedding": 0, "embeddings": 0}).sort('studentName', 1))
             
             # Convert ObjectId to string for JSON serialization
             for student in students:
@@ -73,14 +81,14 @@ def get_student(student_id):
     
     try:
         # Get logged-in user's email and type
-        user_email = request.headers.get('X-User-Email')
-        user_type = request.headers.get('X-User-Type', 'student')
+        user_email = session.get("user_email")
+        user_type = session.get("user_type", "student")
         
         if not user_email:
             return jsonify({"success": False, "error": "User email required for authorization"}), 401
         
         # Get student record
-        student = students_col.find_one({"_id": ObjectId(student_id)}, {"embedding": 0})
+        student = students_col.find_one({"_id": ObjectId(student_id)}, {"embedding": 0, "embeddings": 0})
         if not student:
             return jsonify({"success": False, "error": "Student not found"}), 404
         
@@ -113,11 +121,15 @@ def update_student(student_id):
     
     try:
         # Get logged-in user's email and type
-        user_email = request.headers.get('X-User-Email') or data.get('user_email')
-        user_type = request.headers.get('X-User-Type', 'student')
+        user_email = session.get("user_email")
+        user_type = session.get("user_type", "student")
         
         if not user_email:
             return jsonify({"success": False, "error": "User email required for authorization"}), 401
+        if not isinstance(data, dict):
+            return jsonify({"success": False, "error": "A JSON object is required"}), 400
+        if "department" in data and data["department"] not in DIU_DEPARTMENTS:
+            return jsonify({"success": False, "error": "Select a valid DIU academic department"}), 400
         
         # Validate student exists
         student = students_col.find_one({"_id": ObjectId(student_id)})
@@ -207,8 +219,8 @@ def delete_student(student_id):
     
     try:
         # Get logged-in user's email and type
-        user_email = request.headers.get('X-User-Email')
-        user_type = request.headers.get('X-User-Type', 'student')
+        user_email = session.get("user_email")
+        user_type = session.get("user_type", "student")
         
         if not user_email:
             return jsonify({"success": False, "error": "User email required for authorization"}), 401
@@ -269,8 +281,8 @@ def get_all_students_admin():
     
     try:
         # Check if user is admin or teacher
-        user_type = request.headers.get('X-User-Type')
-        user_email = request.headers.get('X-User-Email')
+        user_type = session.get("user_type")
+        user_email = session.get("user_email")
         
         if user_type not in ['teacher', 'admin']:
             return jsonify({
@@ -303,7 +315,7 @@ def get_all_students_admin():
             ]
         
         # Get all students (admin view) - exclude embedding for performance
-        students = list(students_col.find(query, {"embedding": 0}).sort('studentName', 1))
+        students = list(students_col.find(query, {"embedding": 0, "embeddings": 0}).sort('studentName', 1))
         
         for student in students:
             student['_id'] = str(student['_id'])
@@ -326,7 +338,7 @@ def search_students_teacher():
     
     try:
         # Check if user is teacher
-        user_type = request.headers.get('X-User-Type')
+        user_type = session.get("user_type")
         if user_type != 'teacher':
             return jsonify({
                 "success": False, 
@@ -361,7 +373,7 @@ def search_students_teacher():
         # Execute search (limit to 50 results for performance)
         students = list(students_col.find(
             query, 
-            {"embedding": 0}  # Exclude embedding for performance
+            {"embedding": 0, "embeddings": 0}  # Never expose biometric embeddings
         ).limit(50).sort('studentName', 1))
         
         # Convert ObjectId to string
@@ -386,7 +398,7 @@ def get_student_by_id_teacher(student_id_or_db_id):
     
     try:
         # Check if user is teacher
-        user_type = request.headers.get('X-User-Type')
+        user_type = session.get("user_type")
         if user_type != 'teacher':
             return jsonify({
                 "success": False, 
@@ -394,12 +406,18 @@ def get_student_by_id_teacher(student_id_or_db_id):
             }), 403
         
         # Try to find by studentId first (e.g., "STU001"), then by database _id
-        student = students_col.find_one({"studentId": student_id_or_db_id}, {"embedding": 0})
+        student = students_col.find_one(
+            {"studentId": student_id_or_db_id},
+            {"embedding": 0, "embeddings": 0},
+        )
         
         if not student:
             # If not found by studentId, try by database ObjectId
             try:
-                student = students_col.find_one({"_id": ObjectId(student_id_or_db_id)}, {"embedding": 0})
+                student = students_col.find_one(
+                    {"_id": ObjectId(student_id_or_db_id)},
+                    {"embedding": 0, "embeddings": 0},
+                )
             except:
                 pass
         
@@ -422,14 +440,18 @@ def update_student_teacher(student_db_id):
     
     try:
         # Check if user is teacher
-        user_type = request.headers.get('X-User-Type')
-        user_email = request.headers.get('X-User-Email')
+        user_type = session.get("user_type")
+        user_email = session.get("user_email")
         
         if user_type != 'teacher':
             return jsonify({
                 "success": False, 
                 "error": "Unauthorized: Teacher access required"
             }), 403
+        if not isinstance(data, dict):
+            return jsonify({"success": False, "error": "A JSON object is required"}), 400
+        if "department" in data and data["department"] not in DIU_DEPARTMENTS:
+            return jsonify({"success": False, "error": "Select a valid DIU academic department"}), 400
         
         # Validate student exists
         student = students_col.find_one({"_id": ObjectId(student_db_id)})
@@ -493,7 +515,7 @@ def delete_student_teacher(student_db_id):
     
     try:
         # Check if user is teacher
-        user_type = request.headers.get('X-User-Type')
+        user_type = session.get("user_type")
         if user_type != 'teacher':
             return jsonify({
                 "success": False, 
@@ -526,8 +548,8 @@ def search_students():
     students_col = db.students
     
     try:
-        user_type = request.headers.get('X-User-Type', 'student')
-        user_email = request.headers.get('X-User-Email')
+        user_type = session.get("user_type", "student")
+        user_email = session.get("user_email")
         
         # Authorization check
         if user_type not in ['student', 'teacher', 'admin']:
@@ -563,7 +585,7 @@ def search_students():
         # Execute search
         students = list(students_col.find(
             query, 
-            {"embedding": 0}  # Exclude embedding for performance
+            {"embedding": 0, "embeddings": 0}  # Never expose biometric embeddings
         ).limit(limit).sort('studentName', 1))
         
         for student in students:
@@ -587,7 +609,7 @@ def get_student_stats():
     students_col = db.students
     
     try:
-        user_type = request.headers.get('X-User-Type')
+        user_type = session.get("user_type")
         
         if user_type not in ['teacher', 'admin']:
             return jsonify({
@@ -613,7 +635,12 @@ def get_student_stats():
         year_stats = list(students_col.aggregate(year_pipeline))
         
         # Students with face data
-        face_registered = students_col.count_documents({"embedding": {"$exists": True, "$ne": None}})
+        face_registered = students_col.count_documents({
+            "$or": [
+                {"embeddings": {"$exists": True, "$ne": None}},
+                {"embedding": {"$exists": True, "$ne": None}},
+            ]
+        })
         
         return jsonify({
             "success": True,
