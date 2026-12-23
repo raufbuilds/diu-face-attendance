@@ -2,6 +2,9 @@
 
 import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
+import { DIU_DEPARTMENTS } from "../../constants/departments";
+
+const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:5000";
 
 interface Student {
   _id: string;
@@ -52,10 +55,6 @@ export default function TeacherUpdateStudentDetails() {
     studentName: ""
   });
 
-  const departments = [
-    "Computer Science", "Information Technology", "Electronics", 
-    "Mechanical", "Civil", "Electrical", "Chemical", "Biotechnology"
-  ];
   const years = ["1st Year", "2nd Year", "3rd Year", "4th Year"];
   const divisions = ["A", "B", "C", "D"];
   const semesters = ["1", "2", "3", "4", "5", "6", "7", "8"];
@@ -124,7 +123,8 @@ export default function TeacherUpdateStudentDetails() {
         }
       });
 
-      const res = await fetch(`http://127.0.0.1:5000/api/teacher/students/search?${params}`, {
+      const res = await fetch(`${API_BASE}/api/teacher/students/search?${params}`, {
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
           "X-User-Type": "teacher",
@@ -158,7 +158,8 @@ export default function TeacherUpdateStudentDetails() {
     setStatus("");
 
     try {
-      const res = await fetch(`http://127.0.0.1:5000/api/teacher/student/${selectedStudent._id}`, {
+      const res = await fetch(`${API_BASE}/api/teacher/student/${selectedStudent._id}`, {
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
           "X-User-Type": "teacher",
@@ -199,8 +200,9 @@ export default function TeacherUpdateStudentDetails() {
     setStatus("Updating student details...");
 
     try {
-      const res = await fetch(`http://127.0.0.1:5000/api/teacher/student/${student._id}`, {
+      const res = await fetch(`${API_BASE}/api/teacher/student/${student._id}`, {
         method: "PUT",
+        credentials: "include",
         headers: { 
           "Content-Type": "application/json",
           "X-User-Type": "teacher",
@@ -248,8 +250,9 @@ export default function TeacherUpdateStudentDetails() {
     setStatus("Deleting student...");
 
     try {
-      const res = await fetch(`http://127.0.0.1:5000/api/teacher/student/${student._id}`, {
+      const res = await fetch(`${API_BASE}/api/teacher/student/${student._id}`, {
         method: "DELETE",
+        credentials: "include",
         headers: { 
           "Content-Type": "application/json",
           "X-User-Type": "teacher",
@@ -309,7 +312,7 @@ export default function TeacherUpdateStudentDetails() {
         <div className="flex items-center justify-between mb-8">
           <div>
             <h1 className="text-3xl font-bold text-gray-800">Update Student Details</h1>
-            <p className="text-gray-600">Search and update any student's information</p>
+            <p className="text-gray-600">Search and update any student&apos;s information</p>
           </div>
           <button
             onClick={() => router.push(dashboardPath)}
@@ -367,7 +370,7 @@ export default function TeacherUpdateStudentDetails() {
                   className="w-full border border-gray-300 px-3 py-2 rounded-lg text-gray-900 focus:ring-2 focus:ring-blue-500"
                 >
                   <option value="">All Departments</option>
-                  {departments.map(dept => (
+                  {DIU_DEPARTMENTS.map(dept => (
                     <option key={dept} value={dept}>{dept}</option>
                   ))}
                 </select>
@@ -553,7 +556,7 @@ export default function TeacherUpdateStudentDetails() {
                       className="border border-gray-300 px-3 py-2 rounded-lg text-gray-900 focus:ring-2 focus:ring-blue-500"
                       required
                     >
-                      {departments.map(dept => (
+                      {DIU_DEPARTMENTS.map(dept => (
                         <option key={dept} value={dept}>{dept}</option>
                       ))}
                     </select>
@@ -641,9 +644,9 @@ export default function TeacherUpdateStudentDetails() {
           <ul className="text-sm text-yellow-700 space-y-1">
             <li>• Use the advanced search filters to find students by ID, name, department, year, or division</li>
             <li>• Click on a student from the search results to select and view their details</li>
-            <li>• Edit any field in the student information form and click "Save Changes"</li>
-            <li>• Use "Reset" to undo unsaved changes</li>
-            <li>• Be careful with the "Delete" option - it cannot be undone</li>
+            <li>• Edit any field in the student information form and click &quot;Save Changes&quot;</li>
+            <li>• Use &quot;Reset&quot; to undo unsaved changes</li>
+            <li>• Be careful with the &quot;Delete&quot; option - it cannot be undone</li>
           </ul>
         </div>
       </div>
