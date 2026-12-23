@@ -1,10 +1,17 @@
 {
-    "python.pythonPath": "C:\\Users\\patel\\AppData\\Local\\Programs\\Python\\Python36-32\\python.exe",
-    "extensions.ignoreRecommendations": true,
+    "files.associations": {
+        "*.bat": "bat"
+    },
+    "extensions.ignoreRecommendations": false,
     "files.autoSave": "off",
-    "debug.allowBreakpointsEverywhere": true
-    "files.autoSave": "off",
-    "debug.allowBreakpointsEverywhere": true
-    "files.autoSave": "off",
-    "debug.allowBreakpointsEverywhere": true
+    "debug.allowBreakpointsEverywhere": true,
+    "code-runner.executorMapByFileExtension": {
+        ".bat": "cmd.exe /d /c"
+    },
+    "code-runner.runInTerminal": true,
+    "code-runner.saveFileBeforeRun": true,
+    "python.terminal.useEnvFile": true,
+    "python.defaultInterpreterPath": "${workspaceFolder}\\backend\\.venv\\Scripts\\python.exe",
+    "python.terminal.activateEnvironment": true,
+    "python.terminal.activateEnvInCurrentTerminal": true
 }
