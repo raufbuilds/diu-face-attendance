@@ -4,11 +4,9 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { 
   Users, 
-  Edit3, 
   Camera, 
   BarChart3, 
   BookOpen,
-  GraduationCap,
   LogOut,
   Menu,
   X
@@ -67,66 +65,48 @@ export default function TeacherDashboard() {
 
   const teacherMenuItems = [
     {
-      title: "Student Registration",
-      description: "Register new students with complete details and face recognition setup",
-      icon: <Users className="w-7 h-7" />,
-      path: "/student/registrationform",
-      color: "from-blue-500 to-blue-600",
-      bgColor: "bg-blue-50 hover:bg-blue-100",
-      borderColor: "border-blue-200 hover:border-blue-300"
-    },
-    {
-      title: "Update Student Details",
-      description: "Modify existing student information and profile settings",
-      icon: <Edit3 className="w-7 h-7" />,
-      path: "/student/updatedetails",
-      color: "from-emerald-500 to-emerald-600",
-      bgColor: "bg-emerald-50 hover:bg-emerald-100",
-      borderColor: "border-emerald-200 hover:border-emerald-300"
-    },
-    {
       title: "Student Management",
       description: "Search, add, and update DIU student profiles",
-      icon: <GraduationCap className="w-7 h-7" />,
+      icon: <Users className="w-7 h-7" />,
       path: "/teacher/students",
-      color: "from-teal-500 to-teal-600",
-      bgColor: "bg-teal-50 hover:bg-teal-100",
-      borderColor: "border-teal-200 hover:border-teal-300"
+      color: "from-emerald-700 to-emerald-800",
+      bgColor: "bg-white hover:bg-emerald-50",
+      borderColor: "border-emerald-200 hover:border-emerald-300"
     },
     {
       title: "Subject Management",
       description: "Manage subjects and student enrollments",
       icon: <BookOpen className="w-7 h-7" />,
       path: "/teacher/subjects",
-      color: "from-indigo-500 to-indigo-600",
-      bgColor: "bg-indigo-50 hover:bg-indigo-100",
-      borderColor: "border-indigo-200 hover:border-indigo-300"
+      color: "from-emerald-700 to-emerald-800",
+      bgColor: "bg-white hover:bg-emerald-50",
+      borderColor: "border-emerald-200 hover:border-emerald-300"
     },
     {
-      title: "Start Teaching Session",
-      description: "Begin a live attendance session with face recognition",
+      title: "Take Attendance",
+      description: "Select a subject and run its enrolled students' attendance session",
       icon: <Camera className="w-7 h-7" />,
-      path: "/teacher/start-session",
-      color: "from-purple-500 to-purple-600",
-      bgColor: "bg-purple-50 hover:bg-purple-100",
-      borderColor: "border-purple-200 hover:border-purple-300"
+      path: "/teacher/take-attendance",
+      color: "from-emerald-700 to-emerald-800",
+      bgColor: "bg-white hover:bg-emerald-50",
+      borderColor: "border-emerald-200 hover:border-emerald-300"
     },
     {
       title: "Attendance Records",
-      description: "View comprehensive attendance statistics and reports",
+      description: "View saved attendance records by subject and session",
       icon: <BarChart3 className="w-7 h-7" />,
       path: "/student/view-attendance",
-      color: "from-amber-500 to-orange-500",
-      bgColor: "bg-amber-50 hover:bg-amber-100",
-      borderColor: "border-amber-200 hover:border-amber-300"
+      color: "from-emerald-700 to-emerald-800",
+      bgColor: "bg-white hover:bg-emerald-50",
+      borderColor: "border-emerald-200 hover:border-emerald-300"
     }
   ];
 
   if (isLoggedIn === null || loading) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-slate-50 to-blue-50">
+      <div className="flex min-h-screen items-center justify-center bg-slate-50">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-16 w-16 border-b-4 border-blue-500 mx-auto mb-4"></div>
+          <div className="mx-auto mb-4 h-16 w-16 animate-spin rounded-full border-b-4 border-emerald-800"></div>
           <p className="text-xl text-slate-700 font-medium">Loading...</p>
         </div>
       </div>
@@ -138,7 +118,7 @@ export default function TeacherDashboard() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50">
+    <div className="min-h-screen bg-slate-50">
       {/* Header */}
       <header className="bg-white/80 backdrop-blur-lg border-b border-slate-200 shadow-sm">
         <div className="px-4 sm:px-6 py-4">
@@ -154,10 +134,11 @@ export default function TeacherDashboard() {
               </button>
               
               <div className="flex items-center gap-3">
-                <div className="p-3 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl shadow-lg">
+                <div className="rounded-xl bg-emerald-800 p-3">
                   <Users className="w-6 h-6 text-white" />
                 </div>
                 <div>
+                  <p className="text-xs font-semibold uppercase tracking-wide text-emerald-800">DIU Smart Attendance Management System</p>
                   <h1 className="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">Teacher Dashboard</h1>
                   <p className="text-slate-600 text-sm font-medium">Welcome back, {teacherName}</p>
                   {employeeId && <p className="text-slate-500 text-xs">ID: {employeeId}</p>}
@@ -214,15 +195,13 @@ export default function TeacherDashboard() {
           {/* Welcome Message */}
           <div className="mb-12 text-center">
             <div className="inline-flex items-center gap-3 mb-4">
-              <div className="w-2 h-2 bg-blue-500 rounded-full animate-pulse"></div>
-              <span className="text-blue-600 font-semibold text-sm uppercase tracking-wider">Teacher Dashboard</span>
-              <div className="w-2 h-2 bg-blue-500 rounded-full animate-pulse"></div>
+              <span className="text-emerald-800 font-semibold text-sm uppercase tracking-wider">Teacher workspace</span>
             </div>
             <h2 className="text-3xl sm:text-4xl font-bold text-slate-800 mb-3 tracking-tight">
-              Teacher Management Hub
+              Class and student management
             </h2>
             <p className="text-slate-600 text-lg max-w-2xl mx-auto leading-relaxed">
-              Manage student registrations, conduct sessions, and monitor attendance with advanced face recognition technology
+              Manage student records, subjects, attendance sessions, and saved attendance records.
             </p>
           </div>
 
