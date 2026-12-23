@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
+import { DIU_DEPARTMENTS } from "../../constants/departments";
 import { 
   ArrowLeft, 
   User, 
@@ -67,10 +68,6 @@ export default function UpdateStudentDetails() {
     [userType]
   );
 
-  const departments = [
-    "Computer Science", "Information Technology", "Electronics", 
-    "Mechanical", "Civil", "Electrical", "Chemical", "Biotechnology"
-  ];
   const years = ["1st Year", "2nd Year", "3rd Year", "4th Year"];
   const divisions = ["A", "B", "C", "D"];
   const semesters = ["1", "2", "3", "4", "5", "6", "7", "8"];
@@ -366,7 +363,7 @@ export default function UpdateStudentDetails() {
                     className="w-full bg-gray-700 border border-gray-600 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-cyan-400 transition-colors"
                   >
                     <option value="">All Departments</option>
-                    {departments.map(dept => (
+                    {DIU_DEPARTMENTS.map(dept => (
                       <option key={dept} value={dept}>{dept}</option>
                     ))}
                   </select>
@@ -603,7 +600,7 @@ export default function UpdateStudentDetails() {
                           className="w-full bg-gray-600 border border-gray-500 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-cyan-400 transition-colors"
                           required
                         >
-                          {departments.map(dept => (
+                          {DIU_DEPARTMENTS.map(dept => (
                             <option key={dept} value={dept}>{dept}</option>
                           ))}
                         </select>
