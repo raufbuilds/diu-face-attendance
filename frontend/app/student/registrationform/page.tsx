@@ -2,7 +2,9 @@
 
 import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
+import type { LucideIcon } from "lucide-react";
 import MultiCameraCapture from "../../components/MultiCameraCapture";
+import { DIU_DEPARTMENTS } from "../../constants/departments";
 import { 
   ArrowLeft, 
   User, 
@@ -69,10 +71,6 @@ export default function StudentRegistrationForm() {
     }
   }, [router]);
 
-  const departments = [
-    "Computer Science", "Information Technology", "Electronics", 
-    "Mechanical", "Civil", "Electrical", "Chemical", "Biotechnology"
-  ];
   const years = ["1st Year", "2nd Year", "3rd Year", "4th Year"];
   const divisions = ["A", "B", "C", "D"];
   const semesters = ["1", "2", "3", "4", "5", "6", "7", "8"];
@@ -236,7 +234,7 @@ export default function StudentRegistrationForm() {
                       <h3 className="text-xl font-bold text-slate-900">Academic Details</h3>
                     </div>
                     <div className="space-y-4">
-                      <SelectField name="department" value={formData.department} onChange={handleInputChange} icon={Building} label="Department *" options={departments} placeholder="Select Department" />
+                      <SelectField name="department" value={formData.department} onChange={handleInputChange} icon={Building} label="Department *" options={[...DIU_DEPARTMENTS]} placeholder="Select Department" />
                       <SelectField name="year" value={formData.year} onChange={handleInputChange} icon={Calendar} label="Year *" options={years} placeholder="Select Academic Year" />
                       <SelectField name="division" value={formData.division} onChange={handleInputChange} icon={Users} label="Division *" options={divisions} placeholder="Select Division" prefix="Division " />
                       <SelectField name="semester" value={formData.semester} onChange={handleInputChange} icon={BookOpen} label="Semester *" options={semesters} placeholder="Select Semester" prefix="Semester " />
@@ -308,7 +306,7 @@ interface InputProps {
   name: string;
   value: string;
   onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
-  icon: any;
+  icon: LucideIcon;
   label: string;
   placeholder?: string;
   type?: string;
@@ -340,7 +338,7 @@ interface SelectProps {
   name: string;
   value: string;
   onChange: (e: React.ChangeEvent<HTMLSelectElement>) => void;
-  icon: any;
+  icon: LucideIcon;
   label: string;
   options: string[];
   placeholder?: string;
