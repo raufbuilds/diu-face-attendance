@@ -28,6 +28,8 @@ def initialize_database(database: Any) -> None:
     students = database.students
     subjects = database.subjects
     enrollments = database.enrollments
+    attendance_sessions = database.attendance_sessions
+    attendance_records = database.attendance_records
 
     students.create_index(
         [("studentId", ASCENDING)],
@@ -59,6 +61,27 @@ def initialize_database(database: Any) -> None:
         name="student_subject_unique",
     )
     enrollments.create_index([("subjectId", ASCENDING)], name="subject_enrollments")
+    attendance_sessions.create_index(
+        [("teacherId", ASCENDING), ("startedAt", -1)],
+        name="teacher_attendance_sessions",
+    )
+    attendance_sessions.create_index(
+        [("subjectId", ASCENDING), ("startedAt", -1)],
+        name="subject_attendance_sessions",
+    )
+    attendance_records.create_index(
+        [("sessionId", ASCENDING), ("studentId", ASCENDING)],
+        unique=True,
+        partialFilterExpression={
+            "sessionId": {"$type": "objectId"},
+            "studentId": {"$type": "string"},
+        },
+        name="session_student_attendance_unique",
+    )
+    attendance_records.create_index(
+        [("subjectId", ASCENDING), ("attendanceDate", ASCENDING)],
+        name="subject_attendance_date",
+    )
 
     student_seeds = (
         {
