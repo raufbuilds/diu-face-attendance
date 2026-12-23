@@ -1,7 +1,8 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { ChangeEvent, FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import MultiCameraCapture from "../../components/MultiCameraCapture";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:5000";
 
@@ -10,6 +11,7 @@ interface Student {
   studentName: string;
   section: string;
   academicSession: string;
+  faceRegistered?: boolean;
 }
 
 const emptyStudent: Student = {
@@ -27,6 +29,13 @@ export default function StudentManagementPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
+  const [faceStudent, setFaceStudent] = useState<Student | null>(null);
+  const [replaceExisting, setReplaceExisting] = useState(false);
+  const [faceStatus, setFaceStatus] = useState("");
+  const [faceSaving, setFaceSaving] = useState(false);
+  const [captureGeneration, setCaptureGeneration] = useState(0);
+  const [csvBusy, setCsvBusy] = useState(false);
+  const csvInputRef = useRef<HTMLInputElement>(null);
 
   const loadStudents = useCallback(async (term = "") => {
     setLoading(true);
@@ -77,10 +86,100 @@ export default function StudentManagementPage() {
     }
   };
 
+  const exportStudentsCsv = async () => {
+    setCsvBusy(true);
+    setMessage("");
+    try {
+      const response = await fetch(`${API_BASE}/api/management/students/csv/export`, {
+        credentials: "include",
+      });
+      if (!response.ok) {
+        const result = await response.json();
+        throw new Error(result.error || "Unable to export CSV");
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "students.csv";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      setMessage("Student CSV downloaded.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Unable to export CSV");
+    } finally {
+      setCsvBusy(false);
+    }
+  };
+
+  const importStudentsCsv = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    setCsvBusy(true);
+    setMessage("");
+    const formData = new FormData();
+    formData.append("file", file);
+    try {
+      const response = await fetch(`${API_BASE}/api/management/students/csv/import`, {
+        method: "POST",
+        credentials: "include",
+        body: formData,
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Unable to import CSV");
+      setMessage(result.message);
+      await loadStudents(search);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Unable to import CSV");
+    } finally {
+      setCsvBusy(false);
+    }
+  };
+
   const editStudent = (student: Student) => {
     setEditingId(student.studentId);
     setForm({ ...student });
     setMessage("");
+  };
+
+  const openFaceRegistration = (student: Student) => {
+    setFaceStudent(student);
+    setReplaceExisting(false);
+    setFaceStatus("");
+    setCaptureGeneration((generation) => generation + 1);
+  };
+
+  const registerFace = async (images: string[]) => {
+    if (!faceStudent) return;
+    setFaceSaving(true);
+    setFaceStatus("Checking captures and saving face profile…");
+    try {
+      const response = await fetch(
+        `${API_BASE}/api/management/students/${encodeURIComponent(faceStudent.studentId)}/face-profile`,
+        {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ images, replaceExisting }),
+        },
+      );
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Face registration failed");
+      setStudents((current) => current.map((student) =>
+        student.studentId === faceStudent.studentId
+          ? { ...student, faceRegistered: true }
+          : student,
+      ));
+      setFaceStatus(`Face profile registered for ${faceStudent.studentName}.`);
+    } catch (error) {
+      setFaceStatus(error instanceof Error ? error.message : "Face registration failed");
+    } finally {
+      setFaceSaving(false);
+    }
   };
 
   return (
@@ -94,9 +193,34 @@ export default function StudentManagementPage() {
             <h1 className="mt-1 text-3xl font-bold">Student Management</h1>
             <p className="mt-2 text-slate-600">Manage university student profiles.</p>
           </div>
-          <Link className="rounded-lg border border-slate-300 bg-white px-4 py-2 font-medium hover:bg-slate-100" href="/teacher/dashboard">
-            Teacher dashboard
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              className="rounded-lg border border-slate-300 bg-white px-4 py-2 font-medium hover:bg-slate-100 disabled:opacity-60"
+              onClick={exportStudentsCsv}
+              disabled={csvBusy}
+            >
+              Download CSV
+            </button>
+            <button
+              type="button"
+              className="rounded-lg border border-slate-300 bg-white px-4 py-2 font-medium hover:bg-slate-100 disabled:opacity-60"
+              onClick={() => csvInputRef.current?.click()}
+              disabled={csvBusy}
+            >
+              {csvBusy ? "Processing…" : "Import CSV"}
+            </button>
+            <input
+              ref={csvInputRef}
+              className="hidden"
+              type="file"
+              accept=".csv,text/csv"
+              onChange={importStudentsCsv}
+            />
+            <Link className="rounded-lg border border-slate-300 bg-white px-4 py-2 font-medium hover:bg-slate-100" href="/teacher/dashboard">
+              Teacher dashboard
+            </Link>
+          </div>
         </header>
 
         <section className="mb-8 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -189,7 +313,7 @@ export default function StudentManagementPage() {
             <div className="overflow-x-auto">
               <table className="w-full min-w-[640px] text-left text-sm">
                 <thead className="border-b bg-slate-50 text-slate-600">
-                  <tr><th className="p-3">Student ID</th><th className="p-3">Name</th><th className="p-3">Section</th><th className="p-3">Academic session</th><th className="p-3">Action</th></tr>
+                  <tr><th className="p-3">Student ID</th><th className="p-3">Name</th><th className="p-3">Section</th><th className="p-3">Academic session</th><th className="p-3">Face profile</th><th className="p-3">Actions</th></tr>
                 </thead>
                 <tbody>
                   {students.map((student) => (
@@ -199,7 +323,17 @@ export default function StudentManagementPage() {
                       <td className="p-3">{student.section}</td>
                       <td className="p-3">{student.academicSession}</td>
                       <td className="p-3">
-                        <button className="font-semibold text-emerald-800 hover:underline" onClick={() => editStudent(student)}>Edit</button>
+                        <span className={student.faceRegistered ? "font-medium text-emerald-700" : "text-slate-500"}>
+                          {student.faceRegistered ? "Registered" : "Not registered"}
+                        </span>
+                      </td>
+                      <td className="p-3">
+                        <div className="flex flex-wrap gap-3">
+                          <button className="font-semibold text-emerald-800 hover:underline" onClick={() => editStudent(student)}>Edit</button>
+                          <button className="font-semibold text-indigo-800 hover:underline" onClick={() => openFaceRegistration(student)}>
+                            {student.faceRegistered ? "Update Face" : "Register Face"}
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -208,6 +342,47 @@ export default function StudentManagementPage() {
             </div>
           )}
         </section>
+
+        {faceStudent && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4" role="dialog" aria-modal="true" aria-labelledby="face-registration-title">
+            <section className="max-h-[95vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl sm:p-7">
+              <div className="mb-5 flex items-start justify-between gap-4">
+                <div>
+                  <p className="text-sm font-semibold uppercase tracking-wide text-indigo-700">Student face profile</p>
+                  <h2 id="face-registration-title" className="mt-1 text-2xl font-bold">{faceStudent.studentName}</h2>
+                  <p className="font-mono text-sm text-slate-600">{faceStudent.studentId}</p>
+                </div>
+                <button className="rounded-lg border border-slate-300 px-3 py-2 hover:bg-slate-100" onClick={() => setFaceStudent(null)}>Close</button>
+              </div>
+
+              {faceStudent.faceRegistered && (
+                <label className="mb-5 flex items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950">
+                  <input className="mt-1" type="checkbox" checked={replaceExisting} onChange={(event) => setReplaceExisting(event.target.checked)} />
+                  <span>I explicitly confirm replacing this student&apos;s existing face profile.</span>
+                </label>
+              )}
+
+              <p className="mb-4 text-sm text-slate-600">
+                Allow camera access, then capture five clear samples while following the prompts. Face images are checked and converted to embeddings on the server; raw images are not stored.
+              </p>
+              {!faceStudent.faceRegistered || replaceExisting ? (
+                <MultiCameraCapture key={`${faceStudent.studentId}-${captureGeneration}`} onCapture={registerFace} />
+              ) : (
+                <p className="rounded-lg bg-slate-100 p-4 text-sm text-slate-700">Confirm replacement above to open the camera.</p>
+              )}
+              {faceStatus && <p className="mt-4 rounded-lg bg-slate-50 p-3 text-sm text-slate-800" role="status">{faceStatus}</p>}
+              {faceStatus && faceStatus !== "Checking captures and saving face profile…" && (
+                <button
+                  className="mt-4 rounded-lg border border-slate-300 px-4 py-2 font-medium hover:bg-slate-100 disabled:opacity-50"
+                  disabled={faceSaving}
+                  onClick={() => { setFaceStatus(""); setCaptureGeneration((generation) => generation + 1); }}
+                >
+                  Try again
+                </button>
+              )}
+            </section>
+          </div>
+        )}
       </div>
     </main>
   );
