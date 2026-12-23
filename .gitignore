@@ -124,6 +124,8 @@ celerybeat.pid
 # Environments
 .env
 .venv
+.venv-1
+.runtime/
 env/
 venv/
 ENV/
