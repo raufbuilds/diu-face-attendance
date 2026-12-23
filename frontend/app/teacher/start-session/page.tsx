@@ -4,6 +4,7 @@ import React, { useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { Camera, ArrowLeft, Play, Square, User, Calendar, BookOpen, GraduationCap, Users, CheckCircle2 } from "lucide-react";
 import CameraCapture, { FaceData } from "../../components/CameraCapture";
+import { DIU_DEPARTMENTS } from "../../constants/departments";
 
 export default function DemoSessionPage() {
   const router = useRouter();
@@ -22,7 +23,6 @@ export default function DemoSessionPage() {
     division: "",
   });
 
-  const departments = ["Computer Science", "IT", "Electronics", "Mechanical", "Civil"];
   const years = ["1st Year", "2nd Year", "3rd Year", "4th Year"];
   const divisions = ["A", "B", "C", "D"];
 
@@ -60,7 +60,7 @@ export default function DemoSessionPage() {
   const handleRecognize = useCallback(
     async (imageDataUrl: string) => {
       // Build payload: include session_id when available, otherwise include filters for demo recognition
-      const payload: any = { image: imageDataUrl };
+      const payload: Record<string, string> = { image: imageDataUrl };
       if (sessionId) payload.session_id = sessionId;
       else {
         // include optional filters from the form for candidate narrowing
@@ -274,7 +274,7 @@ export default function DemoSessionPage() {
                       className="w-full p-3 rounded-lg bg-white/60 border border-gray-200 text-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-300"
                     >
                       <option value="">Select Department</option>
-                      {departments.map(d => (
+                      {DIU_DEPARTMENTS.map(d => (
                         <option key={d} value={d}>{d}</option>
                       ))}
                     </select>
@@ -351,7 +351,7 @@ export default function DemoSessionPage() {
                       </li>
                       <li className="flex items-center gap-2">
                         <div className="w-2 h-2 bg-blue-600 rounded-full"></div>
-                        Click "Create Session" to initialize
+                        Click &quot;Create Session&quot; to initialize
                       </li>
                       <li className="flex items-center gap-2">
                         <div className="w-2 h-2 bg-blue-600 rounded-full"></div>
