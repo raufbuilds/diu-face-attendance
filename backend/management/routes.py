@@ -1,9 +1,11 @@
 from functools import wraps
+import csv
+import io
 import re
 from typing import Any, Callable
 
 from bson import ObjectId
-from flask import Blueprint, current_app, jsonify, request, session
+from flask import Blueprint, current_app, jsonify, request, Response, session
 from pymongo.errors import DuplicateKeyError
 
 management_bp = Blueprint("management", __name__, url_prefix="/api/management")
@@ -29,6 +31,7 @@ def _collections() -> tuple[Any, Any, Any]:
 
 
 def _student_response(student: dict[str, Any]) -> dict[str, Any]:
+    student["faceRegistered"] = bool(student.get("embeddings") or student.get("embedding"))
     student.pop("embeddings", None)
     student.pop("embedding", None)
     student["_id"] = str(student["_id"])
@@ -104,6 +107,104 @@ def list_students() -> Any:
         ]
     records = [_student_response(record) for record in students.find(query).sort("studentName", 1)]
     return jsonify({"success": True, "students": records})
+
+
+@management_bp.get("/students/csv/export")
+@teacher_required
+def export_students_csv() -> Any:
+    students, _, _ = _collections()
+    output = io.StringIO(newline="")
+    writer = csv.DictWriter(
+        output,
+        fieldnames=["studentId", "studentName", "section", "academicSession"],
+        extrasaction="ignore",
+        lineterminator="\n",
+    )
+    writer.writeheader()
+    for student in students.find({}).sort("studentName", 1):
+        writer.writerow({
+            "studentId": student.get("studentId", ""),
+            "studentName": student.get("studentName", ""),
+            "section": student.get("section", ""),
+            "academicSession": student.get("academicSession", ""),
+        })
+
+    return Response(
+        "\ufeff" + output.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="students.csv"'},
+    )
+
+
+@management_bp.post("/students/csv/import")
+@teacher_required
+def import_students_csv() -> Any:
+    uploaded = request.files.get("file")
+    if uploaded is None:
+        return jsonify({"success": False, "error": "A CSV file is required"}), 400
+    if not uploaded.filename.lower().endswith(".csv"):
+        return jsonify({"success": False, "error": "The selected file must be a CSV"}), 400
+
+    try:
+        raw_content = uploaded.read(5 * 1024 * 1024 + 1)
+        if len(raw_content) > 5 * 1024 * 1024:
+            return jsonify({"success": False, "error": "CSV file must be smaller than 5 MB"}), 400
+        content = raw_content.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return jsonify({"success": False, "error": "CSV must use UTF-8 encoding"}), 400
+
+    reader = csv.DictReader(io.StringIO(content))
+    required_fields = {"studentId", "studentName", "section", "academicSession"}
+    if reader.fieldnames is None or not required_fields.issubset(set(reader.fieldnames)):
+        return jsonify({
+            "success": False,
+            "error": "CSV headers must include studentId, studentName, section, academicSession",
+        }), 400
+
+    parsed_rows: list[dict[str, str]] = []
+    for row_number, row in enumerate(reader, start=2):
+        fields, error = _student_fields({
+            "studentId": (row.get("studentId") or "").strip(),
+            "studentName": (row.get("studentName") or "").strip(),
+            "section": (row.get("section") or "").strip(),
+            "academicSession": (row.get("academicSession") or "").strip(),
+        })
+        if error:
+            return jsonify({
+                "success": False,
+                "error": f"CSV row {row_number}: {error}",
+            }), 400
+        parsed_rows.append(fields)
+
+    students, _, _ = _collections()
+    created = 0
+    updated = 0
+    for fields in parsed_rows:
+        existing = students.find_one({"studentId": fields["studentId"]})
+        if existing:
+            profile_fields = {
+                "studentName": fields["studentName"],
+                "section": fields["section"],
+                "academicSession": fields["academicSession"],
+            }
+            result = students.update_one(
+                {"_id": existing["_id"]},
+                {"$set": profile_fields},
+            )
+            updated += 1 if result.modified_count else 0
+        else:
+            students.insert_one({
+                **fields,
+                "status": "active",
+            })
+            created += 1
+
+    return jsonify({
+        "success": True,
+        "created": created,
+        "updated": updated,
+        "message": f"CSV imported: {created} added, {updated} updated. Face profiles were preserved.",
+    })
 
 
 @management_bp.route("/students/<student_id>", methods=["GET", "PUT"])
