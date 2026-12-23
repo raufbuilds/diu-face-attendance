@@ -92,23 +92,17 @@ export default function SignInPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50 flex items-center justify-center p-4 sm:p-6 relative overflow-hidden">
-      {/* Animated background elements */}
-      <div className="absolute inset-0 overflow-hidden opacity-30">
-        <div className="absolute -top-40 -right-32 w-80 h-80 bg-blue-400 rounded-full mix-blend-multiply filter blur-3xl animate-pulse"></div>
-        <div className="absolute -bottom-40 -left-32 w-80 h-80 bg-purple-400 rounded-full mix-blend-multiply filter blur-3xl animate-pulse animation-delay-2000"></div>
-      </div>
-
-      <div className="w-full max-w-md relative z-10">
+    <div className="flex min-h-screen items-center justify-center bg-slate-50 p-4 sm:p-6">
+      <div className="w-full max-w-md">
         {/* Header */}
         <div className="text-center mb-8">
           <div className="inline-flex items-center gap-3 mb-4">
-            <div className="p-3 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-xl shadow-lg">
+            <div className="p-3 bg-emerald-800 rounded-xl">
               <LogIn className="w-6 h-6 text-white" />
             </div>
-            <h1 className="text-2xl sm:text-3xl font-bold text-slate-800">Welcome Back</h1>
+            <h1 className="text-2xl sm:text-3xl font-bold text-slate-800">Teacher and student sign in</h1>
           </div>
-          <p className="text-slate-600 text-sm font-medium">Sign in to your account to continue</p>
+          <p className="text-slate-600 text-sm font-medium">DIU Smart Attendance Management System</p>
         </div>
 
         {/* Sign In Form */}
@@ -117,7 +111,7 @@ export default function SignInPage() {
             {/* User Type Selection */}
             <div className="bg-slate-50 rounded-xl p-4 border border-slate-200">
               <label className="block text-slate-700 text-sm font-semibold mb-3 flex items-center gap-2">
-                <User className="w-4 h-4 text-blue-600" />
+                <User className="w-4 h-4 text-emerald-800" />
                 Sign in as:
               </label>
               <div className="grid grid-cols-2 gap-3">
@@ -126,7 +120,7 @@ export default function SignInPage() {
                   onClick={() => setFormData(prev => ({ ...prev, userType: "student" }))}
                   className={`p-3 rounded-xl border-2 transition-all duration-300 flex items-center justify-center gap-2 text-sm font-semibold hover:scale-105 ${
                     formData.userType === "student" 
-                      ? "bg-blue-50 border-blue-300 text-blue-700 shadow-lg" 
+                      ? "bg-emerald-50 border-emerald-700 text-emerald-900"
                       : "bg-white border-slate-200 text-slate-600 hover:border-slate-300"
                   }`}
                 >
@@ -138,7 +132,7 @@ export default function SignInPage() {
                   onClick={() => setFormData(prev => ({ ...prev, userType: "teacher" }))}
                   className={`p-3 rounded-xl border-2 transition-all duration-300 flex items-center justify-center gap-2 text-sm font-semibold hover:scale-105 ${
                     formData.userType === "teacher" 
-                      ? "bg-emerald-50 border-emerald-300 text-emerald-700 shadow-lg" 
+                      ? "bg-emerald-50 border-emerald-700 text-emerald-900"
                       : "bg-white border-slate-200 text-slate-600 hover:border-slate-300"
                   }`}
                 >
@@ -162,7 +156,7 @@ export default function SignInPage() {
                   required
                   value={formData.email}
                   onChange={handleChange}
-                  className="w-full bg-white border-2 border-slate-200 rounded-xl pl-12 pr-4 py-3 text-slate-800 placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition-all duration-300"
+                  className="w-full bg-white border-2 border-slate-200 rounded-xl pl-12 pr-4 py-3 text-slate-800 placeholder-slate-400 focus:outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100 transition-all duration-300"
                 />
               </div>
             </div>
@@ -181,7 +175,7 @@ export default function SignInPage() {
                   required
                   value={formData.password}
                   onChange={handleChange}
-                  className="w-full bg-white border-2 border-slate-200 rounded-xl pl-12 pr-12 py-3 text-slate-800 placeholder-slate-400 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition-all duration-300"
+                  className="w-full bg-white border-2 border-slate-200 rounded-xl pl-12 pr-12 py-3 text-slate-800 placeholder-slate-400 focus:outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100 transition-all duration-300"
                 />
                 <button
                   type="button"
@@ -197,11 +191,7 @@ export default function SignInPage() {
             <button
               type="submit"
               disabled={isLoading}
-              className={`w-full py-4 rounded-xl font-semibold transition-all duration-300 transform hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none flex items-center justify-center gap-2 shadow-lg hover:shadow-xl ${
-                formData.userType === 'teacher' 
-                  ? 'bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700' 
-                  : 'bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700'
-              } text-white`}
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-800 py-4 font-semibold text-white transition-colors hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isLoading ? (
                 <>
@@ -224,7 +214,7 @@ export default function SignInPage() {
                 ? "bg-emerald-50 text-emerald-700 border-emerald-200" 
                 : status.includes("Error") || status.includes("Invalid") 
                 ? "bg-red-50 text-red-700 border-red-200"
-                : "bg-blue-50 text-blue-700 border-blue-200"
+                : "bg-emerald-50 text-emerald-900 border-emerald-200"
             }`}>
               {status}
             </div>
@@ -235,7 +225,7 @@ export default function SignInPage() {
             <button
               type="button"
               onClick={() => router.push("/signup")}
-              className="inline-flex items-center gap-2 text-blue-600 hover:text-blue-800 transition-colors font-semibold hover:scale-105 transform duration-300"
+              className="inline-flex items-center gap-2 font-semibold text-emerald-800 transition-colors hover:text-emerald-950"
             >
               <UserPlus className="w-4 h-4" />
               Create new account
