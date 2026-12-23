@@ -6,7 +6,13 @@ export interface MultiCameraCaptureProps {
   onCapture: (images: string[]) => void; // Returns array of 5 captured images
 }
 
-const directions = ["Front", "Left", "Right", "Up", "Down"];
+const directions = [
+  { name: "Front", instruction: "Look straight at the camera", symbol: "●" },
+  { name: "Turn left", instruction: "Turn your head slightly to your left", symbol: "↶" },
+  { name: "Turn right", instruction: "Turn your head slightly to your right", symbol: "↷" },
+  { name: "Look up", instruction: "Tilt your head gently upward", symbol: "↑" },
+  { name: "Look down", instruction: "Tilt your head gently downward", symbol: "↓" },
+];
 
 const MultiCameraCapture: React.FC<MultiCameraCaptureProps> = ({ onCapture }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -71,8 +77,15 @@ const MultiCameraCapture: React.FC<MultiCameraCaptureProps> = ({ onCapture }) =>
     setCurrentStep(currentStep + 1);
 
     if (updatedImages.length === directions.length) {
+      stopCamera();
       onCapture(updatedImages); // Send all 5 images to parent
     }
+  };
+
+  const recaptureLast = () => {
+    if (currentStep === 0) return;
+    setCapturedImages((images) => images.slice(0, -1));
+    setCurrentStep((step) => step - 1);
   };
 
   return (
@@ -141,16 +154,52 @@ const MultiCameraCapture: React.FC<MultiCameraCaptureProps> = ({ onCapture }) =>
       )}
 
       {cameraStatus === "active" && currentStep < directions.length && (
-        <div className="text-center text-white space-y-2">
-          <p className="text-lg">
-            Please look: <span className="font-bold">{directions[currentStep]}</span>
-          </p>
-          <button
-            onClick={captureImage}
-            className="px-6 py-2 bg-blue-600 rounded-lg hover:bg-blue-700"
-          >
-            Capture
-          </button>
+        <div className="w-full max-w-md space-y-3 rounded-xl border-2 border-indigo-200 bg-indigo-50 p-4 text-slate-900">
+          <div className="flex items-center justify-between text-sm font-semibold text-indigo-800">
+            <span>Photo {currentStep + 1} of {directions.length}</span>
+            <span>{capturedImages.length} captured</span>
+          </div>
+          <div className="flex items-center gap-4">
+            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-indigo-700 text-4xl text-white">
+              {directions[currentStep].symbol}
+            </div>
+            <div>
+              <p className="text-xl font-bold">{directions[currentStep].name}</p>
+              <p className="mt-1 text-sm font-medium text-slate-700">
+                {directions[currentStep].instruction}
+              </p>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            {currentStep > 0 && (
+              <button
+                type="button"
+                onClick={recaptureLast}
+                className="rounded-lg border border-slate-300 bg-white px-4 py-2 font-semibold text-slate-700 hover:bg-slate-100"
+              >
+                Recapture previous
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={captureImage}
+              className={`${currentStep === 0 ? "col-span-2" : ""} rounded-lg bg-indigo-700 px-4 py-2 font-semibold text-white hover:bg-indigo-800`}
+            >
+              Capture {directions[currentStep].name}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {capturedImages.length > 0 && currentStep < directions.length && (
+        <div className="flex w-full max-w-md justify-center gap-2" aria-label="Captured face samples">
+          {directions.map((direction, index) => (
+            <div
+              key={direction.name}
+              className={`h-2 flex-1 rounded-full ${index < capturedImages.length ? "bg-emerald-500" : "bg-slate-200"}`}
+              title={direction.name}
+            />
+          ))}
         </div>
       )}
 
