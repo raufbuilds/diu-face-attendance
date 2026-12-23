@@ -5,18 +5,23 @@ import numpy as np
 from PIL import Image
 import io
 from deepface import DeepFace
-from mtcnn import MTCNN
 import logging
+from management.routes import _valid_student_id, teacher_required
+from pymongo.errors import DuplicateKeyError
+from department_options import DIU_DEPARTMENTS
 
 student_registration_bp = Blueprint("student_registration", __name__)
-detector = MTCNN()
 logger = logging.getLogger(__name__)
 
 def read_image_from_bytes(b):
     img = Image.open(io.BytesIO(b)).convert('RGB')
     return np.array(img)
 
-def detect_faces_rgb(rgb_image):
+def detect_faces_rgb(rgb_image, detector=None):
+    if detector is None:
+        detector = current_app.config.get("MTCNN_DETECTOR")
+    if detector is None:
+        raise RuntimeError("Face detector is not initialized")
     detections = detector.detect_faces(rgb_image)
     faces = []
     for d in detections:
@@ -39,13 +44,15 @@ def extract_embedding(face_rgb):
         return None
 
 @student_registration_bp.route('/api/register-student', methods=['POST'])
+@teacher_required
 def register_student():
     data = request.get_json()
     if not data:
         return jsonify({"success": False, "error": "Invalid JSON data"}), 400
+    if not isinstance(data, dict) or not _valid_student_id(data.get("studentId")):
+        return jsonify({"success": False, "error": "studentId must be a valid string"}), 400
 
-    # Get logged-in user info from headers
-    # Simplified: only validate fields and ensure uniqueness of studentId and email
+    # Validate fields and ensure uniqueness of studentId and email.
     db = current_app.config.get("DB")
     students_col = db.students
 
@@ -54,6 +61,8 @@ def register_student():
     for field in required_fields:
         if not data.get(field):
             return jsonify({"success": False, "error": f"{field} is required"}), 400
+    if data["department"] not in DIU_DEPARTMENTS:
+        return jsonify({"success": False, "error": "Select a valid DIU academic department"}), 400
 
     # Check uniqueness of studentId and email
     if students_col.find_one({'studentId': data['studentId']}):
@@ -100,15 +109,20 @@ def register_student():
         "updated_at": time.time()
     }
 
-    result = students_col.insert_one(student_data)
+    try:
+        result = students_col.insert_one(student_data)
+    except DuplicateKeyError:
+        return jsonify({"success": False, "error": "Student ID already exists"}), 409
     return jsonify({"success": True, "studentId": data['studentId'], "record_id": str(result.inserted_id)})
 
 @student_registration_bp.route('/api/students/count', methods=['GET'])
+@teacher_required
 def get_student_count():
     db = current_app.config.get("DB")
     return jsonify({"success": True, "count": db.students.count_documents({})})
 
 @student_registration_bp.route('/api/students/departments', methods=['GET'])
+@teacher_required
 def get_departments():
     db = current_app.config.get("DB")
     departments = db.students.distinct("department")
