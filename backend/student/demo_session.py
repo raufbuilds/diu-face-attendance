@@ -9,6 +9,7 @@ from deepface import DeepFace
 from scipy.spatial.distance import cosine
 import logging
 import threading
+from management.routes import teacher_required
 
 logger = logging.getLogger(__name__)
 
@@ -134,6 +135,7 @@ def find_best_match_optimized(query_embedding, students_col, threshold=0.6):
     return best_match if min_distance < threshold else None, min_distance
 
 @demo_session_bp.route("/api/demo/recognize", methods=["POST"])
+@teacher_required
 def demo_recognize_optimized():
     """OPTIMIZED face recognition endpoint using preloaded models"""
     start_time = time.time()
@@ -243,6 +245,7 @@ def demo_recognize_optimized():
     })
 
 @demo_session_bp.route('/api/demo/session', methods=['POST'])
+@teacher_required
 def create_demo_session():
     """Create a new demo session"""
     db = current_app.config.get("DB")
@@ -264,6 +267,7 @@ def create_demo_session():
     })
 
 @demo_session_bp.route('/api/demo/session/<session_id>/log', methods=['POST'])
+@teacher_required
 def log_recognition(session_id):
     """Log recognition result to session"""
     db = current_app.config.get("DB")
@@ -285,6 +289,7 @@ def log_recognition(session_id):
     return jsonify({"success": True, "message": "Recognition logged"})
 
 @demo_session_bp.route('/api/demo/models/status', methods=['GET'])
+@teacher_required
 def model_status():
     """Check model status endpoint"""
     model_manager = current_app.config.get("MODEL_MANAGER")
