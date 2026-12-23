@@ -13,6 +13,8 @@ from database import get_database, initialize_database
 # Blueprint imports
 from auth.routes import auth_bp
 from management.routes import management_bp
+from management.attendance import attendance_bp as subject_attendance_bp
+from management.face_profiles import face_profiles_bp
 
 # Optional student/teacher blueprints
 try:
@@ -212,6 +214,8 @@ def health_check():
 # Register blueprints
 app.register_blueprint(auth_bp)
 app.register_blueprint(management_bp)
+app.register_blueprint(face_profiles_bp)
+app.register_blueprint(subject_attendance_bp)
 
 if student_registration_bp:
     app.register_blueprint(student_registration_bp)
