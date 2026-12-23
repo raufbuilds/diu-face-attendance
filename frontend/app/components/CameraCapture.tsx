@@ -13,6 +13,9 @@ interface CameraCaptureProps {
   captureIntervalMs?: number | null;
   singleShot?: boolean;
   isLiveMode?: boolean;
+  manualCapture?: boolean;
+  captureDisabled?: boolean;
+  captureButtonLabel?: string;
   facesData?: FaceData[];
 }
 
@@ -21,6 +24,9 @@ const CameraCapture: React.FC<CameraCaptureProps> = ({
   captureIntervalMs = null,
   singleShot = false,
   isLiveMode = false,
+  manualCapture = false,
+  captureDisabled = false,
+  captureButtonLabel = "Capture",
   facesData = [],
 }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -64,23 +70,24 @@ const CameraCapture: React.FC<CameraCaptureProps> = ({
 
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
-    // Draw rectangles and IDs
-    facesData.forEach((face) => {
-      const [x, y, w, h] = face.box;
-      ctx.strokeStyle = face.match ? "lime" : "red";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(x, y, w, h);
+    if (!manualCapture) {
+      facesData.forEach((face) => {
+        const [x, y, w, h] = face.box;
+        ctx.strokeStyle = face.match ? "lime" : "red";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x, y, w, h);
 
-      if (face.match) {
-        ctx.fillStyle = "lime";
-        ctx.font = "16px Arial";
-        ctx.fillText(`${face.match.name} (${face.match.user_id})`, x, y - 5);
-      } else {
-        ctx.fillStyle = "red";
-        ctx.font = "16px Arial";
-        ctx.fillText("Unknown", x, y - 5);
-      }
-    });
+        if (face.match) {
+          ctx.fillStyle = "lime";
+          ctx.font = "16px Arial";
+          ctx.fillText(`${face.match.name} (${face.match.user_id})`, x, y - 5);
+        } else {
+          ctx.fillStyle = "red";
+          ctx.font = "16px Arial";
+          ctx.fillText("Unknown", x, y - 5);
+        }
+      });
+    }
 
     const dataUrl = canvas.toDataURL("image/jpeg", 0.8);
     onCapture(dataUrl);
@@ -93,7 +100,7 @@ const CameraCapture: React.FC<CameraCaptureProps> = ({
 
   useEffect(() => {
     if (intervalRef.current) clearInterval(intervalRef.current);
-    if (captureIntervalMs && isLiveMode && cameraStatus === "active") {
+    if (!manualCapture && captureIntervalMs && isLiveMode && cameraStatus === "active") {
       intervalRef.current = setInterval(capture, captureIntervalMs);
     }
     return () => {
@@ -101,7 +108,7 @@ const CameraCapture: React.FC<CameraCaptureProps> = ({
         clearInterval(intervalRef.current);
       }
     };
-  }, [captureIntervalMs, isLiveMode, cameraStatus, facesData]);
+  }, [captureIntervalMs, isLiveMode, manualCapture, cameraStatus, facesData]);
 
   return (
     <div className="relative w-full max-w-md">
@@ -126,6 +133,16 @@ const CameraCapture: React.FC<CameraCaptureProps> = ({
         <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-red-600">
           {cameraError}
         </div>
+      )}
+      {manualCapture && cameraStatus === "active" && (
+        <button
+          type="button"
+          onClick={capture}
+          disabled={captureDisabled}
+          className="mt-4 w-full rounded-lg bg-emerald-700 px-5 py-3 font-semibold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {captureButtonLabel}
+        </button>
       )}
     </div>
   );
