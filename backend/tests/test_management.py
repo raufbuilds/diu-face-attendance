@@ -1,12 +1,18 @@
+import base64
 import copy
+import io
+import sys
 import unittest
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
+from unittest.mock import patch
 
 from bson import ObjectId
 from flask import Flask
 from pymongo.errors import DuplicateKeyError
 
 from database import initialize_database
+from management.attendance import _read_attendance_image, attendance_bp
+from management.face_profiles import face_profiles_bp
 from management.routes import management_bp
 
 
@@ -31,6 +37,10 @@ class FakeCollection:
                 if not any(self._matches(document, option) for option in expected):
                     return False
                 continue
+            if key == "$and":
+                if not all(self._matches(document, option) for option in expected):
+                    return False
+                continue
             actual = document.get(key)
             if isinstance(expected, dict):
                 for operator, value in expected.items():
@@ -39,6 +49,10 @@ class FakeCollection:
                     if operator == "$ne" and actual == value:
                         return False
                     if operator == "$type" and value == "string" and not isinstance(actual, str):
+                        return False
+                    if operator == "$type" and value == "objectId" and not isinstance(actual, ObjectId):
+                        return False
+                    if operator == "$exists" and (actual is not None) != value:
                         return False
                     if operator == "$regex":
                         import re
@@ -113,6 +127,16 @@ class FakeDatabase:
         self.students = FakeCollection()
         self.subjects = FakeCollection()
         self.enrollments = FakeCollection()
+        self.attendance_sessions = FakeCollection()
+        self.attendance_records = FakeCollection()
+
+
+class FakeModelManager:
+    def is_ready(self):
+        return True
+
+    def get_detector(self):
+        return object()
 
 
 class ManagementTests(unittest.TestCase):
@@ -120,8 +144,16 @@ class ManagementTests(unittest.TestCase):
         self.database = FakeDatabase()
         initialize_database(self.database)
         app = Flask(__name__)
-        app.config.update(TESTING=True, SECRET_KEY="test-only-secret", DB=self.database)
+        app.config.update(
+            TESTING=True,
+            SECRET_KEY="test-only-secret",
+            DB=self.database,
+            MODEL_MANAGER=FakeModelManager(),
+            THRESHOLD=0.6,
+        )
         app.register_blueprint(management_bp)
+        app.register_blueprint(face_profiles_bp)
+        app.register_blueprint(attendance_bp)
         self.client = app.test_client()
 
     def authorize_as(self, role="teacher"):
@@ -137,9 +169,42 @@ class ManagementTests(unittest.TestCase):
             ["0242310005131011", "0242310005131023"],
         )
         self.assertTrue(all(isinstance(student_id, str) for student_id in student_ids))
+        seeded_students = {
+            student["studentId"]: (
+                student["studentName"],
+                student["section"],
+                student["academicSession"],
+            )
+            for student in self.database.students.documents
+        }
+        self.assertEqual(
+            seeded_students,
+            {
+                "0242310005131011": ("Abdur Rauf", "A", "L4-T3"),
+                "0242310005131023": ("Refatul Islam", "A", "L4-T3"),
+            },
+        )
         self.assertEqual(len(self.database.subjects.documents), 2)
         self.assertTrue(all(subject["active"] for subject in self.database.subjects.documents))
+        subject_names = {subject["subjectName"] for subject in self.database.subjects.documents}
+        self.assertEqual(
+            subject_names,
+            {
+                "Machine Learning and Artificial Neural Network",
+                "Engineering Economics",
+            },
+        )
         self.assertEqual(len(self.database.enrollments.documents), 4)
+        expected_enrollments = {
+            (student_id, subject["_id"])
+            for student_id in student_ids
+            for subject in self.database.subjects.documents
+        }
+        actual_enrollments = {
+            (enrollment["studentId"], enrollment["subjectId"])
+            for enrollment in self.database.enrollments.documents
+        }
+        self.assertEqual(actual_enrollments, expected_enrollments)
 
         self.database.students.documents[0]["studentName"] = "Edited name"
         initialize_database(self.database)
@@ -219,6 +284,39 @@ class ManagementTests(unittest.TestCase):
         )
         self.assertEqual(duplicate_subject.status_code, 409)
 
+    def test_csv_import_and_export_preserve_face_embeddings(self):
+        self.authorize_as()
+        student = self.database.students.find_one({"studentId": "0242310005131011"})
+        self.database.students.update_one(
+            {"_id": student["_id"]},
+            {"$set": {"embeddings": [[1.0, 2.0] for _ in range(5)]}},
+        )
+
+        csv_text = (
+            "studentId,studentName,section,academicSession\n"
+            "0242310005131011,Updated From CSV,B,L5-T1\n"
+            "0242310005131099,CSV Student,C,L1-T1\n"
+        )
+        response = self.client.post(
+            "/api/management/students/csv/import",
+            data={"file": (io.BytesIO(csv_text.encode("utf-8")), "students.csv")},
+            content_type="multipart/form-data",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.get_json()["created"], 1)
+        self.assertEqual(response.get_json()["updated"], 1)
+
+        updated = self.database.students.find_one({"studentId": "0242310005131011"})
+        self.assertEqual(updated["studentName"], "Updated From CSV")
+        self.assertEqual(updated["section"], "B")
+        self.assertEqual(updated["academicSession"], "L5-T1")
+        self.assertEqual(updated["embeddings"], [[1.0, 2.0] for _ in range(5)])
+
+        export = self.client.get("/api/management/students/csv/export")
+        self.assertEqual(export.status_code, 200)
+        self.assertEqual(export.mimetype, "text/csv")
+        self.assertIn("0242310005131011,Updated From CSV,B,L5-T1", export.get_data(as_text=True))
+
     def test_student_edits_and_subject_enrollments(self):
         self.authorize_as()
         update = self.client.put(
@@ -263,6 +361,185 @@ class ManagementTests(unittest.TestCase):
             f"/api/management/enrollments/0242310005131099/{subject['_id']}"
         )
         self.assertEqual(removed.status_code, 200)
+
+    def test_face_registration_is_bound_to_student_and_requires_explicit_replace(self):
+        self.authorize_as()
+        sample_embeddings = [[1.0, 0.0] for _ in range(5)]
+        with patch("management.face_profiles.extract_capture_embeddings", return_value=(sample_embeddings, None)):
+            response = self.client.post(
+                "/api/management/students/0242310005131011/face-profile",
+                json={"images": ["capture"] * 5},
+            )
+        self.assertEqual(response.status_code, 200)
+        student = self.database.students.find_one({"studentId": "0242310005131011"})
+        self.assertEqual(len(student["embeddings"]), 5)
+        self.assertEqual(student["face_registered_by"], "test-user")
+        self.assertNotIn("embeddings", self.client.get("/api/management/students").get_json()["students"][0])
+
+        with patch("management.face_profiles.extract_capture_embeddings") as extraction:
+            duplicate = self.client.post(
+                "/api/management/students/0242310005131011/face-profile",
+                json={"images": ["capture"] * 5},
+            )
+        self.assertEqual(duplicate.status_code, 409)
+        extraction.assert_not_called()
+
+        replacement = [[0.0, 1.0] for _ in range(5)]
+        with patch("management.face_profiles.extract_capture_embeddings", return_value=(replacement, None)):
+            update = self.client.post(
+                "/api/management/students/0242310005131011/face-profile",
+                json={"images": ["capture"] * 5, "replaceExisting": True},
+            )
+        self.assertEqual(update.status_code, 200)
+        updated_student = self.database.students.find_one({"studentId": "0242310005131011"})
+        self.assertEqual(updated_student["embeddings"], replacement)
+
+    def test_subject_attendance_rejects_low_confidence_deduplicates_and_isolates_subjects(self):
+        self.authorize_as()
+        first_subject = self.database.subjects.documents[0]
+        second_subject = self.database.subjects.documents[1]
+        registration_module = ModuleType("student.registration")
+        registration_module.detect_faces_rgb = lambda image, detector: [{"box": (1, 2, 50, 50), "face": image}]
+        embedding_by_image = {
+            "rauf": [1.0, 0.0],
+            "refatul": [0.0, 1.0],
+            "uncertain": [-1.0, -1.0],
+        }
+        registration_module.extract_embedding = lambda face: embedding_by_image[face]
+
+        with patch.dict(sys.modules, {"student.registration": registration_module}), patch(
+            "management.attendance._read_attendance_image",
+            side_effect=lambda image: (image, None),
+        ):
+            start = self.client.post(
+                "/api/management/attendance-sessions",
+                json={"subjectId": str(first_subject["_id"])},
+            )
+            self.assertEqual(start.status_code, 201)
+            session_id = start.get_json()["session"]["sessionId"]
+            self.assertEqual(len(self.database.attendance_records.documents), 0)
+
+            unknown = self.client.post(
+                f"/api/management/attendance-sessions/{session_id}/recognize",
+                json={"image": "rauf"},
+            )
+            self.assertEqual(unknown.get_json()["faces"][0]["status"], "unknown")
+            self.assertEqual(len(self.database.attendance_records.documents), 0)
+            self.database.students.update_one(
+                {"studentId": "0242310005131011"},
+                {"$set": {"embeddings": [[1.0, 0.0]]}},
+            )
+            self.database.students.update_one(
+                {"studentId": "0242310005131023"},
+                {"$set": {"embeddings": [[0.0, 1.0]]}},
+            )
+
+            low_confidence = self.client.post(
+                f"/api/management/attendance-sessions/{session_id}/recognize",
+                json={"image": "uncertain"},
+            )
+            self.assertEqual(low_confidence.get_json()["faces"][0]["status"], "low_confidence")
+            self.assertEqual(len(self.database.attendance_records.documents), 0)
+
+            marked = self.client.post(
+                f"/api/management/attendance-sessions/{session_id}/recognize",
+                json={"image": "rauf"},
+            )
+            self.assertEqual(marked.get_json()["faces"][0]["status"], "present")
+            duplicate = self.client.post(
+                f"/api/management/attendance-sessions/{session_id}/recognize",
+                json={"image": "rauf"},
+            )
+            self.assertEqual(duplicate.get_json()["faces"][0]["status"], "duplicate")
+            self.assertEqual(len(self.database.attendance_records.documents), 1)
+
+            finalized = self.client.post(
+                f"/api/management/attendance-sessions/{session_id}/finalize",
+            )
+            self.assertEqual(finalized.status_code, 200)
+            summary = finalized.get_json()["summary"]
+            self.assertEqual(summary, {"totalStudents": 2, "present": 1, "absent": 1})
+            subject_one_records = list(self.database.attendance_records.find({"subjectId": first_subject["_id"]}))
+            self.assertEqual(
+                {record["attendanceStatus"] for record in subject_one_records},
+                {"Present", "Absent"},
+            )
+            refatul_record = next(
+                record for record in subject_one_records if record["studentId"] == "0242310005131023"
+            )
+            self.assertEqual(refatul_record["attendanceStatus"], "Absent")
+
+            second_start = self.client.post(
+                "/api/management/attendance-sessions",
+                json={"subjectId": str(second_subject["_id"])},
+            )
+            second_session_id = second_start.get_json()["session"]["sessionId"]
+            second_mark = self.client.post(
+                f"/api/management/attendance-sessions/{second_session_id}/recognize",
+                json={"image": "rauf"},
+            )
+            self.assertEqual(second_mark.get_json()["faces"][0]["status"], "present")
+            second_student_mark = self.client.post(
+                f"/api/management/attendance-sessions/{second_session_id}/recognize",
+                json={"image": "refatul"},
+            )
+            self.assertEqual(second_student_mark.get_json()["faces"][0]["status"], "present")
+            second_finalize = self.client.post(
+                f"/api/management/attendance-sessions/{second_session_id}/finalize",
+            )
+            self.assertEqual(second_finalize.get_json()["summary"]["present"], 2)
+
+        rauf_records = list(self.database.attendance_records.find({"studentId": "0242310005131011"}))
+        self.assertEqual(len(rauf_records), 2)
+        self.assertEqual({record["subjectId"] for record in rauf_records}, {first_subject["_id"], second_subject["_id"]})
+        self.assertEqual(len(self.database.attendance_sessions.documents), 2)
+        second_subject_records = list(
+            self.database.attendance_records.find({"subjectId": second_subject["_id"]})
+        )
+        self.assertEqual(len(second_subject_records), 2)
+        self.assertTrue(all(record["attendanceStatus"] == "Present" for record in second_subject_records))
+
+        restarted_app = Flask(__name__)
+        restarted_app.config.update(SECRET_KEY="test-only-secret", DB=self.database)
+        restarted_app.register_blueprint(management_bp)
+        restarted_app.register_blueprint(attendance_bp)
+        restarted_client = restarted_app.test_client()
+        with restarted_client.session_transaction() as user_session:
+            user_session["user_id"] = "test-user"
+            user_session["user_type"] = "teacher"
+        persisted = restarted_client.get(f"/api/management/attendance-sessions/{session_id}")
+        self.assertEqual(persisted.status_code, 200)
+        self.assertEqual(len(persisted.get_json()["records"]), 2)
+
+    def test_attendance_operations_require_teacher_session(self):
+        subject = self.database.subjects.documents[0]
+        self.assertEqual(
+            self.client.post(
+                "/api/management/attendance-sessions",
+                json={"subjectId": str(subject["_id"])},
+            ).status_code,
+            401,
+        )
+        self.authorize_as("student")
+        self.assertEqual(
+            self.client.post(
+                "/api/management/attendance-sessions",
+                json={"subjectId": str(subject["_id"])},
+            ).status_code,
+            403,
+        )
+
+    def test_attendance_camera_image_decodes_to_rgb_array(self):
+        from PIL import Image
+
+        image_buffer = io.BytesIO()
+        Image.new("RGB", (320, 240), color=(40, 80, 120)).save(image_buffer, format="JPEG")
+
+        image, error = _read_attendance_image(base64.b64encode(image_buffer.getvalue()).decode("ascii"))
+
+        self.assertIsNone(error)
+        self.assertEqual(image.shape, (240, 320, 3))
+        self.assertEqual(image.dtype.name, "uint8")
 
 
 if __name__ == "__main__":
