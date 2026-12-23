@@ -6,5 +6,6 @@ mtcnn
 numpy
 opencv-python-headless
 scipy
+Pillow
 python-dotenv
 flask-bcrypt
