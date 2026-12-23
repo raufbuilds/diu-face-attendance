@@ -9,6 +9,8 @@ bcrypt = Bcrypt()
 @auth_bp.route('/api/signup', methods=['POST'])
 def api_signup():
     data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        return jsonify({"success": False, "error": "A JSON object is required"}), 400
     username = data.get('username')
     email = data.get('email')
     password = data.get('password')
@@ -22,7 +24,10 @@ def api_signup():
             "error": "Teacher account creation is disabled. Contact an administrator.",
         }), 403
 
-    if not all([username, email, password]):
+    if not all(
+        isinstance(value, str) and value.strip()
+        for value in (username, email, password)
+    ):
         return jsonify({"success": False, "error": "All fields required"}), 400
 
     db = current_app.config.get("DB")
@@ -30,12 +35,10 @@ def api_signup():
     # Choose collection based on user type
     if user_type == 'teacher':
         auth_col = db.auth_teachers
-        # Add additional teacher-specific fields
         employee_id = data.get('employeeId')
         department = data.get('department')
-        
-        if not employee_id:
-            return jsonify({"success": False, "error": "Employee ID required for teachers"}), 400
+        if employee_id is not None and not isinstance(employee_id, str):
+            return jsonify({"success": False, "error": "Employee ID must be a string"}), 400
     else:
         auth_col = db.auth_users
     
@@ -60,11 +63,11 @@ def api_signup():
     
     # Add type-specific fields
     if user_type == 'teacher':
-        user_doc.update({
-            "employeeId": employee_id,
-            "department": department,
-            "role": "teacher"
-        })
+        user_doc["role"] = "teacher"
+        if isinstance(employee_id, str) and employee_id.strip():
+            user_doc["employeeId"] = employee_id.strip()
+        if isinstance(department, str) and department.strip():
+            user_doc["department"] = department.strip()
     
     auth_col.insert_one(user_doc)
 
@@ -172,9 +175,8 @@ def api_logout():
 @auth_bp.route('/api/user/profile', methods=['GET'])
 def get_user_profile():
     """Get current user's profile information"""
-    user_email = request.headers.get('X-User-Email')
-    user_type = request.headers.get('X-User-Type', 'student')
-    
+    user_email = session.get("user_email")
+    user_type = session.get("user_type")
     if not user_email:
         return jsonify({"success": False, "error": "Authentication required"}), 401
     
@@ -202,12 +204,16 @@ def get_user_profile():
 @auth_bp.route('/api/switch-role', methods=['POST'])
 def switch_user_role():
     """Allow users to switch between teacher and student roles if they have both"""
-    data = request.get_json()
-    user_email = data.get('email')
+    if not session.get("user_id"):
+        return jsonify({"success": False, "error": "Authentication required"}), 401
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"success": False, "error": "A JSON object is required"}), 400
+    user_email = session.get("user_email")
     target_type = data.get('targetType')  # 'teacher' or 'student'
     
-    if not all([user_email, target_type]):
-        return jsonify({"success": False, "error": "Email and target type required"}), 400
+    if not user_email or target_type not in {"teacher", "student"}:
+        return jsonify({"success": False, "error": "Valid target type required"}), 400
     
     db = current_app.config.get("DB")
     
@@ -224,6 +230,9 @@ def switch_user_role():
             "success": False, 
             "error": f"No {target_type} account found for this email"
         }), 404
+
+    session["user_id"] = str(target_user["_id"])
+    session["user_type"] = target_type
     
     # Return user info for the target role
     user_info = {
