@@ -1,11 +1,13 @@
 from flask import Blueprint, request, jsonify, current_app
 from datetime import datetime
 import time
+from management.routes import teacher_required
 
 attendance_bp = Blueprint("attendance", __name__)
 
 # ------------------------- GET ATTENDANCE -------------------------
 @attendance_bp.route('/api/attendance', methods=['GET'])
+@teacher_required
 def get_attendance():
     db = current_app.config.get("DB")
     attendance_col = db.attendance_records
@@ -138,6 +140,7 @@ def get_attendance():
 
 # ------------------------- EXPORT TO EXCEL -------------------------
 @attendance_bp.route('/api/attendance/export', methods=['GET'])
+@teacher_required
 def export_attendance():
     db = current_app.config.get("DB")
     attendance_col = db.attendance_records
