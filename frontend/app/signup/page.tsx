@@ -14,6 +14,8 @@ import {
   LogIn
 } from "lucide-react";
 
+const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:5000";
+
 export default function SignUpPage() {
   const router = useRouter();
   const [formData, setFormData] = useState({
@@ -31,11 +33,16 @@ export default function SignUpPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (![formData.username, formData.email, formData.password].every((value) => value.trim())) {
+      setStatus("Username, email, and password are required.");
+      return;
+    }
+
     setIsLoading(true);
     setStatus("Registering...");
 
     try {
-      const res = await fetch("http://127.0.0.1:5000/api/signup", {
+      const res = await fetch(`${API_BASE}/api/signup`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(formData),
@@ -56,14 +63,8 @@ export default function SignUpPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50 relative overflow-hidden">
+    <div className="min-h-screen bg-slate-50">
       {/* Animated background elements */}
-      <div className="absolute inset-0 overflow-hidden opacity-30">
-        <div className="absolute -top-40 -right-32 w-80 h-80 bg-purple-400 rounded-full mix-blend-multiply filter blur-3xl animate-pulse"></div>
-        <div className="absolute -bottom-40 -left-32 w-80 h-80 bg-blue-400 rounded-full mix-blend-multiply filter blur-3xl animate-pulse animation-delay-2000"></div>
-        <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-60 h-60 bg-emerald-400 rounded-full mix-blend-multiply filter blur-3xl animate-pulse animation-delay-4000"></div>
-      </div>
-
       {/* Header */}
       <header className="bg-white/80 backdrop-blur-lg border-b-2 border-slate-200 relative z-10">
         <div className="px-6 py-4">
@@ -78,12 +79,12 @@ export default function SignUpPage() {
               </button>
               
               <div className="flex items-center gap-3">
-                <div className="p-3 bg-gradient-to-br from-purple-500 to-pink-600 rounded-xl shadow-lg">
+                <div className="p-3 bg-emerald-800 rounded-xl">
                   <UserPlus className="w-6 h-6 text-white" />
                 </div>
                 <div>
-                  <h1 className="text-2xl sm:text-3xl font-bold text-slate-800">Join Us Today</h1>
-                  <p className="text-slate-600 text-sm font-medium">Create your account to get started</p>
+                <h1 className="text-2xl sm:text-3xl font-bold text-slate-800">Create an account</h1>
+                <p className="text-slate-600 text-sm font-medium">DIU Smart Attendance Management System</p>
                 </div>
               </div>
             </div>
@@ -107,7 +108,7 @@ export default function SignUpPage() {
               {/* User Type Selection */}
               <div className="bg-slate-50 rounded-xl p-4 border border-slate-200">
                 <label className="block text-slate-700 text-sm font-semibold mb-3 flex items-center gap-2">
-                  <User className="w-4 h-4 text-purple-600" />
+                  <User className="w-4 h-4 text-emerald-800" />
                   Sign up as:
                 </label>
                 <div className="grid grid-cols-2 gap-3">
@@ -116,7 +117,7 @@ export default function SignUpPage() {
                     onClick={() => setFormData(prev => ({ ...prev, userType: "student" }))}
                     className={`p-3 rounded-xl border-2 transition-all duration-300 flex items-center justify-center gap-2 text-sm font-semibold hover:scale-105 ${
                       formData.userType === "student" 
-                        ? "bg-blue-50 border-blue-300 text-blue-700 shadow-lg" 
+                        ? "bg-emerald-50 border-emerald-700 text-emerald-900"
                         : "bg-white border-slate-200 text-slate-600 hover:border-slate-300"
                     }`}
                   >
@@ -127,8 +128,8 @@ export default function SignUpPage() {
                     type="button"
                     onClick={() => setFormData(prev => ({ ...prev, userType: "teacher" }))}
                     className={`p-3 rounded-xl border-2 transition-all duration-300 flex items-center justify-center gap-2 text-sm font-semibold hover:scale-105 ${
-                      formData.userType === "teacher" 
-                        ? "bg-emerald-50 border-emerald-300 text-emerald-700 shadow-lg" 
+                      formData.userType === "teacher"
+                        ? "bg-emerald-50 border-emerald-700 text-emerald-900"
                         : "bg-white border-slate-200 text-slate-600 hover:border-slate-300"
                     }`}
                   >
@@ -152,7 +153,7 @@ export default function SignUpPage() {
                     required
                     value={formData.username}
                     onChange={handleChange}
-                    className="w-full bg-white border-2 border-slate-200 rounded-xl pl-12 pr-4 py-3 text-slate-800 placeholder-slate-400 focus:outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-200 transition-all duration-300"
+                    className="w-full bg-white border-2 border-slate-200 rounded-xl pl-12 pr-4 py-3 text-slate-800 placeholder-slate-400 focus:outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100 transition-all duration-300"
                   />
                 </div>
               </div>
@@ -171,7 +172,7 @@ export default function SignUpPage() {
                     required
                     value={formData.email}
                     onChange={handleChange}
-                    className="w-full bg-white border-2 border-slate-200 rounded-xl pl-12 pr-4 py-3 text-slate-800 placeholder-slate-400 focus:outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-200 transition-all duration-300"
+                    className="w-full bg-white border-2 border-slate-200 rounded-xl pl-12 pr-4 py-3 text-slate-800 placeholder-slate-400 focus:outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100 transition-all duration-300"
                   />
                 </div>
               </div>
@@ -190,7 +191,7 @@ export default function SignUpPage() {
                     required
                     value={formData.password}
                     onChange={handleChange}
-                    className="w-full bg-white border-2 border-slate-200 rounded-xl pl-12 pr-4 py-3 text-slate-800 placeholder-slate-400 focus:outline-none focus:border-purple-500 focus:ring-2 focus:ring-purple-200 transition-all duration-300"
+                    className="w-full bg-white border-2 border-slate-200 rounded-xl pl-12 pr-4 py-3 text-slate-800 placeholder-slate-400 focus:outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100 transition-all duration-300"
                   />
                 </div>
               </div>
@@ -199,11 +200,7 @@ export default function SignUpPage() {
               <button
                 type="submit"
                 disabled={isLoading}
-                className={`w-full py-4 rounded-xl font-semibold transition-all duration-300 transform hover:scale-105 disabled:opacity-50 disabled:cursor-not-allowed disabled:transform-none flex items-center justify-center gap-2 shadow-lg hover:shadow-xl ${
-                  formData.userType === 'teacher' 
-                    ? 'bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700' 
-                    : 'bg-gradient-to-r from-purple-500 to-pink-600 hover:from-purple-600 hover:to-pink-700'
-                } text-white`}
+                className="w-full rounded-xl bg-emerald-800 py-4 font-semibold text-white transition-colors hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {isLoading ? (
                   <>
@@ -236,7 +233,7 @@ export default function SignUpPage() {
             <div className="mt-6 pt-6 border-t border-slate-200 text-center">
               <button
                 onClick={() => router.push("/signin")}
-                className="inline-flex items-center gap-2 text-purple-600 hover:text-purple-800 transition-colors font-semibold hover:scale-105 transform duration-300"
+                className="inline-flex items-center gap-2 font-semibold text-emerald-800 transition-colors hover:text-emerald-950"
               >
                 <LogIn className="w-4 h-4" />
                 Already have an account? Sign in
