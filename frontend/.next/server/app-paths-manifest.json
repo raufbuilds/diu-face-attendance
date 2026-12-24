@@ -1,5 +1,9 @@
 {
-  "/favicon.ico/route": "app/favicon.ico/route.js",
+  "/teacher/dashboard/page": "app/teacher/dashboard/page.js",
+  "/teacher/students/page": "app/teacher/students/page.js",
+  "/teacher/take-attendance/page": "app/teacher/take-attendance/page.js",
+  "/teacher/subjects/page": "app/teacher/subjects/page.js",
+  "/student/view-attendance/page": "app/student/view-attendance/page.js",
   "/page": "app/page.js",
-  "/signin/page": "app/signin/page.js"
+  "/signup/page": "app/signup/page.js"
 }
