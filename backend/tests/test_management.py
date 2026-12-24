@@ -11,7 +11,7 @@ from flask import Flask
 from pymongo.errors import DuplicateKeyError
 
 from database import initialize_database
-from management.attendance import _read_attendance_image, attendance_bp
+from management.attendance import _face_capture_guidance, _read_attendance_image, attendance_bp
 from management.face_profiles import face_profiles_bp
 from management.routes import management_bp
 
@@ -399,7 +399,7 @@ class ManagementTests(unittest.TestCase):
         first_subject = self.database.subjects.documents[0]
         second_subject = self.database.subjects.documents[1]
         registration_module = ModuleType("student.registration")
-        registration_module.detect_faces_rgb = lambda image, detector: [{"box": (1, 2, 50, 50), "face": image}]
+        registration_module.detect_faces_rgb = lambda image, detector: [{"box": (220, 140, 200, 220), "face": image}]
         embedding_by_image = {
             "rauf": [1.0, 0.0],
             "refatul": [0.0, 1.0],
@@ -539,6 +539,22 @@ class ManagementTests(unittest.TestCase):
 
         self.assertIsNone(error)
         self.assertEqual(image.shape, (240, 320, 3))
+
+    def test_attendance_capture_guidance_requires_one_visible_face(self):
+        import numpy as np
+
+        image = np.zeros((480, 640, 3), dtype=np.uint8)
+        self.assertIn("No face", _face_capture_guidance([], image))
+        self.assertIn("More than one", _face_capture_guidance([
+            {"box": (100, 100, 120, 160)},
+            {"box": (350, 100, 120, 160)},
+        ], image))
+        self.assertIn("too small", _face_capture_guidance([
+            {"box": (300, 200, 60, 70)},
+        ], image))
+        self.assertIsNone(_face_capture_guidance([
+            {"box": (220, 140, 200, 220)},
+        ], image))
         self.assertEqual(image.dtype.name, "uint8")
 
 
