@@ -9,6 +9,7 @@ from dotenv import load_dotenv
 from flask_bcrypt import Bcrypt
 import numpy as np
 from database import get_database, initialize_database
+from pymongo.errors import PyMongoError
 
 # Blueprint imports
 from auth.routes import auth_bp
@@ -54,7 +55,12 @@ COLLECTION_NAME = os.getenv("COLLECTION_NAME", "students")
 THRESHOLD = float(os.getenv("THRESHOLD", "0.6"))
 
 db = get_database(DB_NAME)
-initialize_database(db)
+database_error = None
+try:
+    initialize_database(db)
+except PyMongoError as exc:
+    database_error = str(exc)
+    logger.error("MongoDB unavailable: %s", database_error)
 students_collection = db[COLLECTION_NAME]
 attendance_db = get_database("facerecognition_db")
 attendance_collection = attendance_db["attendance_records"]
@@ -202,12 +208,13 @@ bcrypt = Bcrypt(app)
 def health_check():
     """Health check endpoint to verify model status"""
     model_status = model_manager.is_ready()
-    model_health = model_manager.health_check()
+    mongo_ready = database_error is None
 
     return {
-        "status": "healthy" if model_status and model_health else "unhealthy",
+        "status": "healthy" if model_status and mongo_ready else "degraded",
         "models_ready": model_status,
-        "models_healthy": model_health,
+        "database_ready": mongo_ready,
+        "database_error": None if mongo_ready else "MongoDB is unavailable",
         "timestamp": time.time()
     }
 
