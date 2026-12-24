@@ -1,6 +1,7 @@
 import os
 from flask import Blueprint, request, jsonify, current_app, session
 from flask_bcrypt import Bcrypt
+from pymongo.errors import PyMongoError
 import time
 
 auth_bp = Blueprint("auth", __name__)
@@ -99,7 +100,14 @@ def api_signin():
         user_role = "student"
     
     # Find user in appropriate collection
-    user = auth_col.find_one({'email': email})
+    try:
+        user = auth_col.find_one({'email': email})
+    except PyMongoError as exc:
+        current_app.logger.error("Database unavailable during signin: %s", exc)
+        return jsonify({
+            "success": False,
+            "error": "Database unavailable. Please check MongoDB Atlas connectivity."
+        }), 503
     
     if not user:
         return jsonify({
