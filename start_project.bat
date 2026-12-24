@@ -58,11 +58,10 @@ if exist "frontend\.next" (
 
 echo.
 echo Starting backend at http://localhost:5000
-start "DIU Attendance Backend" /D "%ROOT%backend" cmd /k "call ""%ROOT%backend\.venv\Scripts\activate.bat"" && python app.py"
+start "DIU Attendance Backend" /D "%ROOT%backend" cmd /k ""%ROOT%backend\.venv\Scripts\python.exe" app.py"
 
 echo Starting frontend at http://localhost:3000
 start "DIU Attendance Frontend" /D "%ROOT%frontend" cmd /k "set "NEXT_PUBLIC_API_BASE_URL=http://localhost:5000" && "%NPM_CMD%" run dev"
-B
 echo Waiting for the frontend to become available...
 set "READY="
 for /l %%A in (1,1,45) do (
