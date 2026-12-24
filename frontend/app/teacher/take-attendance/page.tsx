@@ -36,7 +36,7 @@ interface Student {
 
 interface RecognitionResult {
   student: Student | null;
-  status: "present" | "duplicate" | "unknown" | "low_confidence" | "recognition_error" | "not_enrolled";
+  status: "present" | "duplicate" | "unknown" | "low_confidence" | "recognition_error" | "not_enrolled" | "face_not_ready";
   confidence?: number | null;
   box: [number, number, number, number];
   message: string;
@@ -237,7 +237,7 @@ export default function TakeAttendancePage() {
   const selectedSubject = subjects.find((subject) => subject._id === subjectId);
   const presentCount = presentIds.size;
   const unknownCount = recognized.filter((item) =>
-    ["unknown", "low_confidence"].includes(item.status),
+  ["unknown", "low_confidence", "face_not_ready"].includes(item.status),
   ).length;
 
   return (
@@ -356,7 +356,15 @@ export default function TakeAttendancePage() {
                 isLiveMode
                 manualCapture
                 captureDisabled={isRecognizing}
-                captureButtonLabel={isRecognizing ? "Recognizing…" : hasScanned ? "Next" : "Scan first student"}
+                captureButtonHidden={isRecognizing}
+                captureButtonLabel={isRecognizing ? "Recognizing…" : hasScanned ? "Capture next student" : "Capture first student"}
+                recognitionInProgress={isRecognizing}
+                showFaceGuide
+                faceGuideLabel={
+                  hasScanned
+                    ? "Position the next face inside the circle"
+                    : "Position one face inside the circle"
+                }
               />
               {liveNotice && (
                 <p className={`mt-4 rounded-lg p-3 text-sm ${liveNotice.toLowerCase().includes("unknown") || liveNotice.toLowerCase().includes("confidence") ? "bg-amber-50 text-amber-900" : "bg-emerald-50 text-emerald-900"}`} role="status">
