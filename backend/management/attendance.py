@@ -93,6 +93,22 @@ def _read_attendance_image(image_data: Any) -> tuple[Any, str | None]:
     return image, None
 
 
+def _face_capture_guidance(faces: list[dict[str, Any]], image: Any) -> str | None:
+    if len(faces) == 0:
+        return "No face detected. Move closer and position one face inside the guide."
+    if len(faces) > 1:
+        return "More than one face detected. Keep only the student being scanned in view."
+
+    x, y, width, height = faces[0]["box"]
+    frame_shape = getattr(image, "shape", (480, 640, 3))
+    frame_height, frame_width = frame_shape[:2]
+    if width < 100 or height < 100 or width < frame_width * 0.14 or height < frame_height * 0.14:
+        return "Face is too small or partially visible. Move closer and center the face."
+    if x < 0 or y < 0 or x + width > frame_width or y + height > frame_height:
+        return "Face is partially outside the frame. Center it and move it away from the edges."
+    return None
+
+
 @attendance_bp.get("/subjects/<subject_id>/attendance-roster")
 @teacher_required
 def attendance_roster(subject_id: str) -> Any:
@@ -199,8 +215,18 @@ def recognize_attendance(session_id: str) -> Any:
         return jsonify({"success": False, "error": "Face recognition models are not ready"}), 503
 
     faces = detect_faces_rgb(image, model_manager.get_detector())
-    if not faces:
-        return jsonify({"success": True, "faces": [], "message": "No face detected"})
+    face_guidance = _face_capture_guidance(faces, image)
+    if face_guidance:
+        return jsonify({
+            "success": True,
+            "faces": [{
+                "student": None,
+                "status": "face_not_ready",
+                "box": faces[0]["box"] if len(faces) == 1 else [0, 0, 0, 0],
+                "message": face_guidance,
+            }],
+            "message": face_guidance,
+        })
 
     roster = {student["studentId"]: student for student in attendance_session["roster"]}
     enrolled_ids = set(roster)
