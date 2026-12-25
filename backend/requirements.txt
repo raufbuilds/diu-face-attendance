@@ -9,3 +9,8 @@ scipy
 Pillow
 python-dotenv
 flask-bcrypt
+scikit-learn
+matplotlib
+jupyter
+nbconvert
+ipykernel
