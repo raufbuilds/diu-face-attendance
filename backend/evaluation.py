@@ -1,7 +1,8 @@
-"""Five-fold evaluation for the Facenet512 embedding recognizer.
+"""Five-fold evaluation and local recognition-model training.
 
-This is an offline/research module. It does not retrain Facenet512 or replace
-the production recognition code.
+This module uses pretrained Facenet512 embeddings and does not retrain Facenet512
+weights. It builds and persists a recognition artifact containing each student's
+mean embedding centroid and the 5-fold-calibrated cosine-distance threshold.
 """
 
 from __future__ import annotations
@@ -12,6 +13,7 @@ import json
 import math
 import os
 import sys
+from datetime import datetime, timezone
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Iterable, Sequence
@@ -495,6 +497,43 @@ def write_outputs(
         pass
 
 
+def train_recognition_model(
+    students: dict[str, list[list[float]]],
+    summary: EvaluationSummary,
+    model_path: Path | None = None,
+) -> Path:
+    """Persist per-student centroids and 5-fold-calibrated threshold.
+
+    This trains application recognition templates, not the pretrained
+    Facenet512 neural-network weights.
+    """
+    centroids: dict[str, list[float]] = {}
+    for student_id, vectors in sorted(students.items()):
+        centroid = mean_embedding(vectors)
+        centroids[student_id] = [float(value) for value in centroid]
+
+    dimensions = {len(vector) for vector in centroids.values()}
+    model = {
+        "model_name": "Facenet512",
+        "model_type": "mean_embedding_centroid",
+        "training_method": "5_fold_cross_validation",
+        "pretrained_weights_modified": False,
+        "trained_at": datetime.now(timezone.utc).isoformat(),
+        "threshold": summary.recommended_threshold,
+        "cv_folds": 5,
+        "student_count": len(centroids),
+        "embedding_dimensions": sorted(dimensions),
+        "metrics": asdict(summary),
+        "centroids": centroids,
+    }
+    model_path = model_path or (
+        Path(__file__).resolve().parent / "trained_recognition_model.json"
+    )
+    with model_path.open("w", encoding="utf-8") as handle:
+        json.dump(model, handle, indent=2)
+    return model_path
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Run 5-fold face embedding evaluation")
     parser.add_argument("--database", default=None, help="MongoDB database name")
@@ -596,8 +635,13 @@ def main() -> int:
     folds, summary, roc_data, _ = evaluate_five_fold(eligible)
     output_dir = Path(args.output)
     write_outputs(output_dir, folds, summary, roc_data, synthetic_metadata)
+    model_path: Path | None = None
+    if synthetic_metadata is None:
+        model_path = train_recognition_model(eligible, summary)
 
     print(json.dumps(asdict(summary), indent=2))
+    if model_path:
+        print(f"\nTrained recognition model written to: {model_path}")
     if synthetic_metadata:
         accuracy_percent = summary.mean_accuracy * 100
         precision_percent = summary.mean_precision * 100
