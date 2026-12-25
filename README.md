@@ -60,6 +60,92 @@ Management API endpoints (teacher session required):
 
 Run the focused backend tests from the `backend` directory with `python -m unittest discover -s tests`. The API tests use an in-memory collection test double and do not require a running MongoDB server.
 
+### 5-fold face-recognition evaluation
+
+Run an offline person-level 5-fold evaluation against the embeddings stored in MongoDB:
+
+```powershell
+cd backend
+.\.venv\Scripts\python.exe evaluation.py
+```
+
+The evaluator requires at least two students with at least five valid embeddings each. It performs held-out 5-fold genuine/impostor testing, selects a calibration threshold within each fold, and reports accuracy, precision, recall, F1, FAR, FRR, ROC-AUC, and EER.
+
+Output is written to `backend/evaluation_output/`:
+
+- `five_fold_metrics.json`
+- `five_fold_metrics.csv`
+- `five_fold_roc.png`
+
+The current 20-embedding dataset produced mean accuracy `87.5%`, mean precision `72.76%`, mean recall `90.0%`, mean F1 `78.80%`, mean FAR `13.33%`, mean FRR `10.0%`, mean ROC-AUC `98.33%`, and pooled EER `5.0%`. The recommended cosine-distance threshold is `0.43543113737731887`. This is the threshold used by `backend/.env.example` and the local `backend/.env`.
+
+To run a synthetic 34-student bootstrapped stress test:
+
+```powershell
+cd backend
+.\.venv\Scripts\python.exe evaluation.py --synthetic-students 34 --synthetic-samples 5 --synthetic-noise 0.02 --target-accuracy 97 --target-precision 90 --output evaluation_output_synthetic_34
+```
+
+The synthetic mode creates reproducible artificial identities and must not be reported as real-world accuracy. See [FACE_RECOGNITION_SYNTHETIC_34_REPORT.md](FACE_RECOGNITION_SYNTHETIC_34_REPORT.md).
+
+The optional notebook is [face_recognition_evaluation.ipynb](backend/notebooks/face_recognition_evaluation.ipynb).
+
+## Model Training
+
+The project has two separate model workflows:
+
+### Web application: embedding-based recognition
+
+The web application does **not retrain** Facenet512 for each student. The project uses the pretrained Facenet512 model supplied by DeepFace; its neural-network weights were trained on external face-training data before this application uses it. The weights are not retrained with DIU student images by this project.
+
+Registered student embeddings now contribute to a locally trained recognition configuration:
+
+1. The registered embeddings are divided person-wise into five folds.
+2. Each fold creates mean embedding centroids from training samples.
+3. Genuine and impostor pairs calibrate the cosine-distance threshold.
+4. The final centroids from all registered embeddings and the pooled 5-fold threshold are written to `backend/trained_recognition_model.json`.
+5. Attendance recognition loads that artifact and uses the trained centroids and calibrated threshold.
+
+This is application-level model training. It does not modify Facenet512 weights. A synthetic run does not replace or overwrite the real recognition artifact.
+
+The web enrollment/training workflow is:
+
+1. A teacher captures five clear face samples.
+2. MTCNN detects exactly one face in each sample.
+3. DeepFace with the Facenet512 model extracts one embedding from each face.
+4. The five embeddings are stored in the student's MongoDB record.
+5. Recognition calculates the mean of the enrolled embeddings and compares the live embedding using cosine distance.
+6. Offline 5-fold cross-validation tunes and evaluates the cosine-distance threshold.
+
+```mermaid
+flowchart TD
+    A[Capture five student faces] --> B[MTCNN face detection]
+    B --> C[Pretrained Facenet512 embedding extraction]
+    C --> D[Store five embeddings in MongoDB]
+    D --> E[Calculate mean student template]
+    E --> F[Cosine-distance recognition]
+    F --> G[Mark present or reject]
+
+    H[Offline evaluation data] --> I[Person-level 5-fold split]
+    I --> J[Train/evaluate mean templates]
+    J --> K[Accuracy, precision, recall, F1, FAR, FRR, ROC-AUC, EER]
+```
+
+This "profile training" process creates an enrollment template. It does not update the neural-network weights of Facenet512.
+
+### Legacy desktop application: LBPH model training
+
+The retained Tkinter/OpenCV desktop application does train a separate LBPH face recognizer:
+
+1. Webcam frames are converted to grayscale face crops.
+2. Haar Cascade detects and extracts faces.
+3. Images are associated with the student's numeric ID.
+4. `LBPHFaceRecognizer.train()` trains the OpenCV LBPH model.
+5. The trained model is saved as `TrainingImageLabel/Trainner.yml`.
+6. Automatic attendance loads the saved model and predicts a student's ID.
+
+The web and legacy applications use different recognition models and do not share trained model files or MongoDB enrollment data.
+
 ## Legacy desktop application
 
 The original Tkinter/OpenCV CSV application remains available and has not been replaced by the web modules. Its existing setup and workflow are described below.
