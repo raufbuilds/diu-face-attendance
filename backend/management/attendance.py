@@ -11,6 +11,7 @@ from pymongo.errors import DuplicateKeyError
 
 from management.face_profiles import MAX_IMAGE_BYTES
 from management.routes import _object_id, teacher_required
+from recognition_model import get_calibrated_threshold, get_trained_centroid
 
 attendance_bp = Blueprint("subject_attendance", __name__, url_prefix="/api/management")
 logger = logging.getLogger(__name__)
@@ -231,7 +232,9 @@ def recognize_attendance(session_id: str) -> Any:
     roster = {student["studentId"]: student for student in attendance_session["roster"]}
     enrolled_ids = set(roster)
     records = database.attendance_records
-    threshold = float(current_app.config.get("THRESHOLD", 0.6))
+    threshold = get_calibrated_threshold(
+        float(current_app.config.get("THRESHOLD", 0.6))
+    )
     results = []
     now = datetime.now(timezone.utc)
 
@@ -258,6 +261,7 @@ def recognize_attendance(session_id: str) -> Any:
             stored = candidate.get("embeddings") or candidate.get("embedding")
             if not stored:
                 continue
+            trained_centroid = get_trained_centroid(candidate["studentId"])
             vectors = stored
             if not isinstance(vectors, (list, tuple)) or not vectors:
                 logger.warning("Skipping invalid embedding for student %s", candidate.get("studentId"))
@@ -267,10 +271,13 @@ def recognize_attendance(session_id: str) -> Any:
             if any(len(vector) != len(query_embedding) for vector in vectors):
                 logger.warning("Skipping invalid embedding for student %s", candidate.get("studentId"))
                 continue
-            mean_vector = [
-                sum(float(vector[index]) for vector in vectors) / len(vectors)
-                for index in range(len(query_embedding))
-            ]
+            if trained_centroid is not None and len(trained_centroid) == len(query_embedding):
+                mean_vector = trained_centroid
+            else:
+                mean_vector = [
+                    sum(float(vector[index]) for vector in vectors) / len(vectors)
+                    for index in range(len(query_embedding))
+                ]
             query_vector = [float(value) for value in query_embedding]
             dot_product = sum(left * right for left, right in zip(query_vector, mean_vector))
             query_norm = math.sqrt(sum(value * value for value in query_vector))
